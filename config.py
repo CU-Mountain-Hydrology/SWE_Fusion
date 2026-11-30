@@ -126,6 +126,12 @@ class Config:
         retry_delay_s: int = None,
         stderr_tail_lines: int = None,
 
+        ##### Upload #####
+        aws_access_key_id: str = None,
+        aws_secret_access_key: str = None,
+        aws_region: str = None,
+        s3_bucket: str = None,
+
     ):
         # Load .env file into os.environment
         load_dotenv(find_dotenv(usecwd=True))
@@ -242,6 +248,12 @@ class Config:
         self.max_retries = max_retries or int(os.environ.get("MAX_RETRIES"))
         self.retry_delay_s = retry_delay_s or int(os.environ.get("RETRY_DELAY_S"))
         self.stderr_tail_lines = stderr_tail_lines or int(os.environ.get("STDERR_TAIL_LINES"))
+
+        ##### Upload #####
+        self.aws_access_key_id = aws_access_key_id or str(os.environ.get("AWS_ACCESS_KEY_ID"))
+        self.aws_secret_access_key = aws_secret_access_key or str(os.environ.get("AWS_SECRET_ACCESS_KEY"))
+        self.aws_region = aws_region or str(os.environ.get("AWS_REGION"))
+        self.s3_bucket = s3_bucket or str(os.environ.get("S3_BUCKET"))
 
 if __name__ == "__main__":
     config = Config()
