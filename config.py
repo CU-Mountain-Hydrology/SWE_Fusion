@@ -127,6 +127,10 @@ class Config:
         stderr_tail_lines: int = None,
 
         ##### Upload #####
+        ww_github_repo: str = None,
+        snm_github_repo: str = None,
+        github_token: str = None,
+
         aws_access_key_id: str = None,
         aws_secret_access_key: str = None,
         aws_region: str = None,
@@ -250,6 +254,10 @@ class Config:
         self.stderr_tail_lines = stderr_tail_lines or int(os.environ.get("STDERR_TAIL_LINES"))
 
         ##### Upload #####
+        self.ww_github_repo = ww_github_repo or str(os.environ.get("WW_GITHUB_REPO"))
+        self.snm_github_repo = snm_github_repo or str(os.environ.get("SNM_GITHUB_REPO"))
+        self.github_token = github_token or str(os.environ.get("GITHUB_TOKEN"))
+
         self.aws_access_key_id = aws_access_key_id or str(os.environ.get("AWS_ACCESS_KEY_ID"))
         self.aws_secret_access_key = aws_secret_access_key or str(os.environ.get("AWS_SECRET_ACCESS_KEY"))
         self.aws_region = aws_region or str(os.environ.get("AWS_REGION"))
