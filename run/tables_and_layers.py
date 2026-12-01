@@ -61,8 +61,9 @@ def snm_tables_and_layers(date: int, model_wCCR: str, model_woCCR: str, cfg: Con
     prev_rundate, prev_model_run_SNM = get_previous_model_run(date=date, domain="SNM", cfg=cfg)
 
     # If the previous report date was from this water year, then difference="Y"
+    # We are no longer doing differencing for daily runs
     if get_water_year(prev_rundate) == get_water_year(date):
-        difference = "Y"
+        difference = "N"
     else:
         difference = "N"
 
