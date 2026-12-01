@@ -6,23 +6,31 @@ import re
 from botocore.exceptions import ClientError
 
 from config import Config
+from run.run_R_model import apply_domain_log
 
 
-def _get_p8_raster(date: int, cfg: Config):
+def _get_p8_raster(date: int, domain: str, cfg: Config, provisional: bool):
     """
     Gets the path to the WW p8 swe raster for the specified date
 
     :param date: (YYYYMMDD) Date to get the raster for
+    :param domain: "WW" or "SNM"
     :param cfg: Configuration object containing environment variables set in the .env
+    :param provisional: True = Provisional, False = Final
     """
     # Select which model run output folder to pull from
     # TODO: provisional vs final
-    results_dir = f"{cfg.ww_results_workspace}/{date}_results"
+    if domain == "WW":
+        results_dir = f"{cfg.ww_results_workspace}/{date}_results"
+    elif domain == "SNM":
+        results_dir = f"{cfg.snm_results_workspace}/{date}_results"
+    else:
+        raise ValueError(f"Unknown domain: {domain}. Valid options: 'WW', 'SNM'")
     model_runs = [
         name for name in os.listdir(results_dir) if os.path.isdir(os.path.join(results_dir, name)) and name != "SNODAS"
     ]
     if not model_runs:
-        raise FileNotFoundError(f"No model runs found in WW results directory for {date}.")
+        raise FileNotFoundError(f"No model runs found in {domain} results directory for {date}.")
     chosen_run = None
     for run in model_runs:
         if re.search(r"UseThis", run): # Prioritize directory marked with "UseThis" if it exists
@@ -34,18 +42,26 @@ def _get_p8_raster(date: int, cfg: Config):
     print(f"Searching for p8 swe raster in {date}_results/{chosen_run}")
     p8 = f"{results_dir}/{chosen_run}/p8_{date}_noneg.tif"
     if not os.path.exists(p8):
-        raise FileNotFoundError(f"No p8 raster in WW results directory for {date}.")
+        raise FileNotFoundError(f"No p8 raster in {domain} results directory for {date}.")
     print("p8 raster found.")
 
     return p8
 
 
-def _get_raster_key(date: int, provisional: bool = True) -> str:
+def _get_raster_key(date: int, domain: str, provisional: bool = True) -> str:
     """
     Builds the raster key for the specified date
+    :param domain: "WW" or "SNM"
     """
     s3_folder = "provisional" if provisional else "final"
-    return f"NRT/{s3_folder}/WW_{date}_swe-fusion.tif"
+
+    if domain == "WW":
+        domain_name = "WestUS"
+    elif domain == "SNM":
+        domain_name = "Sierra"
+    else:
+        raise ValueError(f"Domain {domain} not recognized. Valid options: 'WW', 'SNM'")
+    return f"NRT/{s3_folder}/{domain_name}_{date}_swe-fusion.tif"
 
 
 def upload_to_s3(cfg: Config, local_path: str, key: str | None = None, extra_args: dict | None = None):
@@ -130,13 +146,28 @@ def upload_swe_raster(date: int, cfg: Config, provisional: bool = True):
     """
     TODO: docs
     """
+    # Upload WW raster
     uri = upload_to_s3(
         cfg=cfg,
-        local_path=_get_p8_raster(date, cfg),
-        key=_get_raster_key(date, provisional),
+        local_path=_get_p8_raster(date, cfg, provisional),
+        key=_get_raster_key(date, "WW", provisional),
         extra_args={"ServerSideEncryption": "AES256"},
     )
-    print(f"Uploaded SWE raster to AWS: {uri}")
+    print(f"Uploaded WW SWE raster to AWS: {uri}")
+
+    # Update domain list
+    apply_domain_log(date, cfg)
+
+    if "SNM" in cfg.domain_list:
+        # Upload SNM raster
+        uri = upload_to_s3(
+            cfg=cfg,
+            local_path=_get_p8_raster(date, cfg, provisional),
+            key=_get_raster_key(date, "SNM", provisional),
+            extra_args={"ServerSideEncryption": "AES256"},
+        )
+        print(f"Uploaded SNM SWE raster to AWS: {uri}")
+
 
 if __name__ == "__main__":
     config = Config()
