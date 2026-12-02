@@ -149,7 +149,7 @@ def upload_swe_raster(date: int, cfg: Config, provisional: bool = True):
     # Upload WW raster
     uri = upload_to_s3(
         cfg=cfg,
-        local_path=_get_p8_raster(date, cfg, provisional),
+        local_path=_get_p8_raster(date, "WW", cfg, provisional),
         key=_get_raster_key(date, "WW", provisional),
         extra_args={"ServerSideEncryption": "AES256"},
     )
@@ -162,7 +162,7 @@ def upload_swe_raster(date: int, cfg: Config, provisional: bool = True):
         # Upload SNM raster
         uri = upload_to_s3(
             cfg=cfg,
-            local_path=_get_p8_raster(date, cfg, provisional),
+            local_path=_get_p8_raster(date, "SNM", cfg, provisional),
             key=_get_raster_key(date, "SNM", provisional),
             extra_args={"ServerSideEncryption": "AES256"},
         )
@@ -172,6 +172,6 @@ def upload_swe_raster(date: int, cfg: Config, provisional: bool = True):
 if __name__ == "__main__":
     config = Config()
     # print(_get_p8_raster(20261129, config))
-    # upload_swe_raster(20261129, config, provisional=True)
+    # upload_swe_raster(20261201, config, provisional=True)
     # delete_s3_file(20261129, config, provisional=True)
-    print(list_s3_files(cfg=config, prefix="NRT/provisional/"))
+    # print(list_s3_files(cfg=config, prefix="NRT/provisional/"))
