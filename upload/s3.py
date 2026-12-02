@@ -7,7 +7,7 @@ from botocore.exceptions import ClientError
 
 from config import Config
 from run.run_R_model import apply_domain_log
-
+from run.utils import get_water_year
 
 def _get_p8_raster(date: int, domain: str, cfg: Config, provisional: bool):
     """
@@ -53,7 +53,7 @@ def _get_raster_key(date: int, domain: str, provisional: bool = True) -> str:
     Builds the raster key for the specified date
     :param domain: "WW" or "SNM"
     """
-    s3_folder = "provisional" if provisional else "final"
+    status = "provisional" if provisional else "final"
 
     if domain == "WW":
         domain_name = "WestUS"
@@ -61,7 +61,7 @@ def _get_raster_key(date: int, domain: str, provisional: bool = True) -> str:
         domain_name = "Sierra"
     else:
         raise ValueError(f"Domain {domain} not recognized. Valid options: 'WW', 'SNM'")
-    return f"NRT/{s3_folder}/{domain_name}_{date}_swe-fusion.tif"
+    return f"NRT/WY_{get_water_year(date)}/{domain_name}_{date}_swe-fusion_{status}.tif"
 
 
 def upload_to_s3(cfg: Config, local_path: str, key: str | None = None, extra_args: dict | None = None):
