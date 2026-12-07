@@ -36,7 +36,7 @@ from SWE_Fusion_functions import geopackage_to_shapefile, clear_arcpy_locks
 logger = logging.getLogger(__name__)
 
 
-def run_model(date: int, prompt_user: bool=False, reset_checkpoints: bool=False):
+def run_model(date: int, prompt_user: bool=False, reset_checkpoints: bool=False, version: str = "provisional"):
     """
     This is the master script to automatically run the whole model. Each step is called sequentially, with checkpoints
     in order to resume mid way through in case of a fatal error.
@@ -50,6 +50,7 @@ def run_model(date: int, prompt_user: bool=False, reset_checkpoints: bool=False)
     :param date: (YYYYMMDD) Date the model is run on.
     :param prompt_user: Ask the user for confirmation before downloading files. Default: False
     :param reset_checkpoints: Ignore any existing checkpoint for this date and rerun every step. Default: False
+    :param version: (str) Version of the model ("provisional", "fsca_updated", or "final")
 
     """
     # Set up configuration object containing parameters from the .env
@@ -240,33 +241,33 @@ def run_model(date: int, prompt_user: bool=False, reset_checkpoints: bool=False)
                 )
                 clear_arcpy_locks()
 
-            # fSCA days since seen ground
-            step(
-                "fsca_observation", "Analyze the average days since fSCA has seen the ground",
-                fsca_obs_viirs,
-                date=date
-            )
+        # fSCA days since seen ground
+        step(
+            "fsca_observation", "Analyze the average days since fSCA has seen the ground",
+            fsca_obs_viirs,
+            date=date
+        )
 
-            # Create provisional tables for both SNM and WW
-            step(
-                "provisional_tables", "Create provisional tables for WW and SNM",
-                create_provisional_tables,
-                date=date
-            )
+        # Create provisional tables for both SNM and WW
+        step(
+            "provisional_tables", "Create provisional tables for WW and SNM",
+            create_provisional_tables,
+            date=date
+        )
 
-            # Upload tables to GitHub
-            step(
-                "upload_tables", "Upload provisional tables to GitHub",
-                upload_tables,
-                date=date, cfg=cfg, provisional=True
-            )
+        # Upload tables to GitHub
+        step(
+            "upload_tables", "Upload provisional tables to GitHub",
+            upload_tables,
+            date=date, cfg=cfg, provisional=True
+        )
 
-            # Upload SWE rasters to AWS S3
-            step(
-                "upload_rasters", "Upload SWE rasters to AWS S3 bucket",
-                upload_swe_raster,
-                date=date, cfg=cfg, provisional=True
-            )
+        # Upload SWE rasters to AWS S3
+        step(
+            "upload_rasters", "Upload SWE rasters to AWS S3 bucket",
+            upload_swe_raster,
+            date=date, cfg=cfg, provisional=True
+        )
 
         # Mark UseThis and UseAvg directories
         # step(
