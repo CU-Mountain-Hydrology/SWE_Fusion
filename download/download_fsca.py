@@ -273,6 +273,7 @@ def download_fsca_viirs(water_year: int, cfg: Config, first: bool = True):
         result = subprocess.run(cmd, capture_output=True, text=True)
         if result.returncode != 0:
             raise Exception(result.stderr.strip())
+        print(f"Successfully downloaded: {filepath}")
 
 
 if __name__ == "__main__":
