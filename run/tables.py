@@ -25,7 +25,7 @@ arcpy.env.parallelProcessingFactor = "0"
 # RUNDATE VARIABLES
 ######################################
 water_year = 2027
-rundate = "20261202"
+# rundate = "20261202"
 fsca_version = "first"
 WW_model_run = "RT_CanAdj_rcn_woCCR_nofscamskSens"
 SNM_model_run = "RT_CanAdj_rcn_woCCR_nofscamskSens"
@@ -2357,23 +2357,23 @@ def create_provisional_tables(date: int):
     WW_ASO_biasCorr_basins = []
     SNM_ASO_biasCorr_basins = []
     WW_tables_for_report_provisional(rundate=date_s, modelRunName=WW_model_run, averageRunName=WW_model_run,
-                                     results_workspace=WW_results_workspace + f"1_provisional/{rundate}_results/",
-                                     reports_workspace=WW_reports_workspace + f"00_provisional_tables/{rundate}/",
+                                     results_workspace=WW_results_workspace + f"1_provisional/{date_s}_results/",
+                                     reports_workspace=WW_reports_workspace + f"00_provisional_tables/{date_s}/",
                                      aso_bc_basins=WW_ASO_biasCorr_basins, aso_symbol=aso_symbol,
                                      surveys_use=False, survey_date=survey_date, DSO=True)
 
     SNM_tables_for_report_provisional(rundate=date_s, modelRunName=SNM_model_run, averageRunName=SNM_model_run,
-                                      results_workspace=SNM_results_workspace + f"1_provisional/{rundate}_results/",
-                                      reports_workspace=SNM_reports_workspace + f"00_provisional_tables/{rundate}/",
+                                      results_workspace=SNM_results_workspace + f"1_provisional/{date_s}_results/",
+                                      reports_workspace=SNM_reports_workspace + f"00_provisional_tables/{date_s}/",
                                       aso_bc_basins=SNM_ASO_biasCorr_basins,
                                       aso_symbol=aso_symbol, surveys_use=False, survey_date=survey_date, DSO=True)
 
     WW_table_edits_provisional(rundate=date_s, out_folder=f"{WW_reports_workspace}/00_provisional_tables/",
-                               csv_path=f"{WW_reports_workspace}/00_provisional_tables/{rundate}/{WW_model_run}/Tables/",
+                               csv_path=f"{WW_reports_workspace}/00_provisional_tables/{date_s}/{WW_model_run}/Tables/",
                                domain_list=table_domain_list, swe_in_cap=400, per_avg_cap=300, DOS_threshold=7,
                                DSO=True)
 
     SNM_table_edits_provisional(rundate=date_s, out_folder=f"{SNM_reports_workspace}/00_provisional_tables/",
-                                csv_path=f"{SNM_reports_workspace}/00_provisional_tables/{rundate}/{WW_model_run}/Tables/",
+                                csv_path=f"{SNM_reports_workspace}/00_provisional_tables/{date_s}/{WW_model_run}/Tables/",
                                 swe_in_cap=400, per_avg_cap=300, DOS_threshold=7, DSO=True)
 
