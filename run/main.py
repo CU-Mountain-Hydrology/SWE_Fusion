@@ -14,7 +14,7 @@ from rich.progress import (
 from config import Config
 from run.checkpoint_manager import CheckpointManager
 
-from download.download_fsca import download_fsca
+from download.download_fsca import download_fsca, download_fsca_viirs
 from download.download_snodas import download_snodas
 from download.download_snowtrax import download_snowtrax
 from download.download_sensors import download_sensors
@@ -94,13 +94,17 @@ def run_model(date: int, prompt_user: bool=False, reset_checkpoints: bool=False)
             return callback
 
         # Download fSCA data
-        fsca_retval = step("download_fsca", "Downloading fSCA data", download_fsca, date, cfg, prompt_user=prompt_user)
-        if fsca_retval == -1 and not os.path.exists(f"{cfg.processed_fsca_path}/{str(date)[:4]}/{date}.tif"):
-            # No fSCA data was found and this date does not exist, try other method
-            if cfg.fsca_download_method == "ssh": cfg.fsca_download_method = "ftp"
-            else: cfg.fsca_download_method = "ssh"
-            print(f"Reattempting fSCA download using other method: {cfg.fsca_download_method}")
-            _ = step("download_fsca", "Downloading fSCA data", download_fsca, date, cfg, prompt_user=prompt_user)
+        # fsca_retval = step("download_fsca", "Downloading fSCA data", download_fsca, date, cfg, prompt_user=prompt_user)
+        # if fsca_retval == -1 and not os.path.exists(f"{cfg.processed_fsca_path}/{str(date)[:4]}/{date}.tif"):
+        #     # No fSCA data was found and this date does not exist, try other method
+        #     if cfg.fsca_download_method == "ssh": cfg.fsca_download_method = "ftp"
+        #     else: cfg.fsca_download_method = "ssh"
+        #     print(f"Reattempting fSCA download using other method: {cfg.fsca_download_method}")
+        #     _ = step("download_fsca", "Downloading fSCA data", download_fsca, date, cfg, prompt_user=prompt_user)
+        step("download_fsca_viirs", "Download VIIRS fSCA netcdfs",
+             download_fsca_viirs,
+             water_year=get_water_year(date), cfg=cfg, first=True
+        )
 
         # Download SNODAS data
         step("download_snodas", "Downloading SNODAS data", download_snodas, date, cfg)
