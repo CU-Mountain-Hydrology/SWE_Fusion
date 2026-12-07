@@ -253,6 +253,9 @@ MODSCAG_FILE <- require_param(config, "MODSCAG_FILE") # can be 'snow_fraction_ca
 # 'F' or 'T', fveg correction is F if 'snow_fraction_canadj' is used
 FVEG_CORRECTION <- require_param(config, "FVEG_CORRECTION")
 
+# "_first" or "_final", set by the python `first` argument. Appended to the fSCA and DMFSCA tif names.
+fscaSuffix <- require_param(config, "fscaSuffix")
+
 # Set up directories for fSCA and DMFSCA, this needs to be streamlined, MODSCAG is currently not correct
 if (fscaType == "MODSCAG"){
   # Directory location of the MODSCAG FSCA images, minus the year
@@ -610,8 +613,8 @@ for(i in i:length(ModDomLst)){
     }
 
     if (fscaType == "Rittger"){
-      #or if you have a fsca mosaic created already, read it directly;
-      fsimfsca <- list.files(PATH_FSCA, glob2rx(paste0('*',datestr,'*.tif$')), full.names = T, recursive = T)
+      # Exact file for this date and version (first/final)
+      fsimfsca <- file.path(PATH_FSCA, paste0(datestr, fscaSuffix, '.tif'))
 
       # Independent regression variables with barrier variables, full list
       PHV_VARS = ~lon+lat+dem+eastness+northness+regionaleastness+regionalnorthness+regionalzness+zness+wbDistance+wbHeight+wd2ocean+nwbDistance+
@@ -621,11 +624,9 @@ for(i in i:length(ModDomLst)){
       # PHV_VARS = ~lon+lat+dem+eastness+northness+regionaleastness+regionalnorthness+regionalzness+zness+wbDistance+wbHeight+wd2ocean+nwbDistance+
       #   nwbHeight+nwd2ocean+swd2ocean+dmfsca
 
-      # Check to see if fsimfsca file exists, if not jump out of code
-      fsim=file.path(PATH_FSCA,paste0(datestr,'.tif'))
-      fs.logical=file.exists(fsim)
-      if(!fs.logical) {
-        print(paste0('No fSCA : ',PATH_FSCA,yr,'/',datestr,'.tif','. skipping.'))
+      # Check to see if the fsca file exists, if not skip this date
+      if(!file.exists(fsimfsca)) {
+        print(paste0('No fSCA : ', fsimfsca, '. skipping.'))
         next
       }
 
@@ -653,11 +654,10 @@ for(i in i:length(ModDomLst)){
     if (fscaType == "Rittger"){
 
       # add fscddm data to ucophv (create variable ucophv2) and phvsnotel
-      target <- paste0('*',datestr,"*.tif$")
-      fn_dmfsca <- list.files(PATH_DMFSCA, glob2rx(target), full.names = T, recursive = T)
+      fn_dmfsca <- file.path(PATH_DMFSCA, paste0('dmfsca_', datestr, fscaSuffix, '.tif'))
 
-      if(length(fn_dmfsca) != 1){
-        stop('no DMFSCA swe data!')
+      if(!file.exists(fn_dmfsca)){
+        stop(paste0('no DMFSCA data: ', fn_dmfsca))
       }
 
       r_demfsca <- raster(fn_dmfsca)
