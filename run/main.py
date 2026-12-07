@@ -26,6 +26,8 @@ from run.utils import make_directories, get_zero_sensors, get_water_year, mark_u
 from run.tables_and_layers import ww_tables_and_layers, snm_tables_and_layers
 from run.fsca_obs import fsca_obs_viirs
 from run.tables import create_provisional_tables
+from upload.github import upload_tables
+from upload.s3 import upload_swe_raster
 # from vetting.sensor_plots import model_vs_sensor
 
 from SWE_Fusion_functions import geopackage_to_shapefile, clear_arcpy_locks
@@ -240,6 +242,20 @@ def run_model(date: int, prompt_user: bool=False, reset_checkpoints: bool=False)
                 "provisional_tables", "Create provisional tables for WW and SNM",
                 create_provisional_tables,
                 date=date
+            )
+
+            # Upload tables to GitHub
+            step(
+                "upload_tables", "Upload provisional tables to GitHub",
+                upload_tables,
+                date=date, cfg=cfg, provisional=True
+            )
+
+            # Upload SWE rasters to AWS S3
+            step(
+                "upload_rasters", "Upload SWE rasters to AWS S3 bucket",
+                upload_swe_raster,
+                date=date, cfg=cfg, provisional=True
             )
 
         # Mark UseThis and UseAvg directories
