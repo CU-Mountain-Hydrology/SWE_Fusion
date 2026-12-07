@@ -71,7 +71,10 @@ def _list_remote_files(src_dir: str, method: str, cfg: Config) -> list[str]:
     """
     match method:
         case "ssh":
-            cmd = ["ssh", "-o", "StrictHostKeyChecking=no", f"{cfg.curc_identikey}@{cfg.curc_host}", f"ls -1 {src_dir}"]
+            if cfg.curc_ssh_key == "~/.ssh/privatekey" or not cfg.curc_ssh_key: # No ssh key specified
+                cmd = ["ssh", "-o", "StrictHostKeyChecking=no", f"{cfg.curc_identikey}@{cfg.curc_host}", f"ls -1 {src_dir}"]
+            else: # Point at specific private key
+                cmd = ["ssh", "-i", cfg.curc_ssh_key, "-o", "StrictHostKeyChecking=no", f"{cfg.curc_identikey}@{cfg.curc_host}", f"ls -1 {src_dir}"]
             result = subprocess.run(cmd, capture_output=True, text=True, check=True)
             return [line.strip() for line in result.stdout.splitlines() if line.strip()]
         case "ftp":
@@ -79,7 +82,11 @@ def _list_remote_files(src_dir: str, method: str, cfg: Config) -> list[str]:
                 # Connect to Snow Today server
                 ftp.connect(cfg.snow_today_host, port=21)
                 ftp.login(cfg.snow_today_username, cfg.snow_today_password)
-                ftp.cwd(src_dir)
+                try:
+                    ftp.cwd(src_dir)
+                except ftplib.error_perm:
+                    print(f"Remote directory not found: {src_dir}")
+                    return []
                 return ftp.nlst()
         case _:
             print(f"Invalid method '{method}'. Valid methods are: ssh, ftp.")
@@ -156,7 +163,7 @@ def _download_file(filepath: str, method: str, cfg: Config) -> bool:
             return False
 
 
-def download_fsca(date: int, method: str, cfg: Config, prompt_user: bool = False):
+def download_fsca(date: int, cfg: Config, prompt_user: bool = False, start_date: int = 0):
     """
     Uses a CU research computing ssh connection to access and copy Rittger fSCA data from PetaLibrary to snowserver.
     Given a date, this function finds all fSCA netcdf's prior to and including the date, of the same year, that have not
@@ -164,7 +171,6 @@ def download_fsca(date: int, method: str, cfg: Config, prompt_user: bool = False
     See download/README.md for more information on how to set up the SSH key.
 
     :param date: (YYYYMMDD) Date the model will be run on. fSCA data will be downloaded for this date and all previous undownloaded dates of the same year.
-    :param method: "ssh" (default) downloads fSCA from PetaLibrary and requires CURC authentication. "ftp" downloads fSCA from Snow Today and does not require authentication.
     :param cfg: Configuration object containing environment variables from the .env.
     :param prompt_user: Ask the user for confirmation before downloading files. Default: False
     """
@@ -173,6 +179,7 @@ def download_fsca(date: int, method: str, cfg: Config, prompt_user: bool = False
     # Add each file from each tile to a queue
     to_download = []
     print(f"Checking for new fSCA data from {year}0101 until {date}...")
+    method = cfg.fsca_download_method
     for tile in cfg.fsca_tiles:
         # Define source and destination filepaths
         if method == "ssh":
@@ -182,7 +189,10 @@ def download_fsca(date: int, method: str, cfg: Config, prompt_user: bool = False
         dst_dir = f"{cfg.local_fsca_path}/{tile}/{year}"
 
         for file in _list_remote_files(src_dir, method, cfg):
-            if _date_from_filename(file) <= date:
+            file_date = _date_from_filename(file)
+            if file_date is None or file_date < start_date:
+                continue
+            if file_date <= date:
                 # Check if it exists on snowserver
                 if os.path.exists(f"{dst_dir}/{file}"):
                     continue
@@ -194,7 +204,7 @@ def download_fsca(date: int, method: str, cfg: Config, prompt_user: bool = False
 
     if not to_download:
         print(f"No new fSCA files to download.")
-        return
+        return -1
 
     new_fsca_dates = sorted(set(_date_from_filename(file) for file in to_download))
     if prompt_user:
@@ -232,6 +242,40 @@ def download_fsca(date: int, method: str, cfg: Config, prompt_user: bool = False
         print(f"\033[31mSome fSCA files were not downloaded: {failed}\033[0m")
 
 
+def download_fsca_viirs(water_year: int, cfg: Config, first: bool = True):
+    """
+    Downloads VIIRS fsca netcdf for the current water year, for each tile
+    Currently this data is only available on PetaLibrary so the ftp method does not work.
+    TODO: move configs to the .env
+
+    :param water_year: (YYYY) Water year
+    :param cfg: Configuration object containing environment variables from the .env.
+    :param first: (True/False) If True, download the _first.nc file, otherwise download the _final.nc file.
+    """
+    print("Downloading VIIRS fsca...")
+
+    status = "first" if first else "final"
+
+    for tile in cfg.fsca_tiles:
+        local = f"H:/WestUS_Data/Rittger_data/fsca_VIIRS/NRT_NetCDFs/netcdf/{tile}" # TODO: cfg
+        if not os.path.isdir(local):
+            print(f"Directory not found: {local}")
+            exit(1)
+
+        filepath = f"/pl/active/rittger_ops/spipy/viirs_noaa20_nrt/{tile}_WY{water_year}_{status}.nc" # TODO: cfg
+        remote = f"{cfg.curc_identikey}@{cfg.curc_host}:{filepath}"
+
+        if cfg.curc_ssh_key == "~/.ssh/privatekey" or not cfg.curc_ssh_key:  # No ssh key specified
+            cmd = ["scp", "-o", "StrictHostKeyChecking=no", remote, local]
+        else:
+            cmd = ["scp", "-i", cfg.curc_ssh_key, "-o", "StrictHostKeyChecking=no", remote, local]
+
+        result = subprocess.run(cmd, capture_output=True, text=True)
+        if result.returncode != 0:
+            raise Exception(result.stderr.strip())
+        print(f"Successfully downloaded: {filepath}")
+
+
 if __name__ == "__main__":
     config = Config()
-    download_fsca(20260522, "ftp", config)
+    download_fsca(20260522, config)

@@ -27,6 +27,7 @@ class Config:
         processed_fsca_path: str = None,
         dmfsca_path: str = None,
         fsca_tiles: list[str] = None,
+        fsca_download_method: str = None,
         sin_modis_proj: str = None,
         fsca_snap_raster: str = None,
         fsca_extent: str = None,
@@ -38,6 +39,7 @@ class Config:
         curc_fsca_path: str = None,
         curc_host: str = None,
         curc_identikey: str = None,
+        curc_ssh_key: str = None,
         # Snow Today (ftp method)
         snow_today_fsca_path: str = None,
         snow_today_host: str = None,
@@ -63,6 +65,7 @@ class Config:
         sensor_path: str = None,
         sensor_list: str = None,
         snm_sensors_shp: str = None,
+        sensor_swe_field: str = None,
 
         ##### R Model Configs #####
         rscript_exe_path: str = None,
@@ -111,6 +114,28 @@ class Config:
         proj_geo: int = None,
         proj_alb: int = None,
         proj_utm: int = None,
+
+        ##### Vetting #####
+        model_sensor_err_csv: str = None,
+        teams_webhook_url: str = None,
+
+        ##### Automatic Daily Run Parameters #####
+        conda_env: str = None,
+        model_run_log_dir: str = None,
+        max_retries: int = None,
+        retry_delay_s: int = None,
+        stderr_tail_lines: int = None,
+
+        ##### Upload #####
+        ww_github_repo: str = None,
+        snm_github_repo: str = None,
+        github_token: str = None,
+
+        aws_access_key_id: str = None,
+        aws_secret_access_key: str = None,
+        aws_region: str = None,
+        s3_bucket: str = None,
+
     ):
         # Load .env file into os.environment
         load_dotenv(find_dotenv(usecwd=True))
@@ -129,6 +154,7 @@ class Config:
         self.processed_fsca_path = processed_fsca_path or str(os.environ.get("PROCESSED_FSCA_PATH"))
         self.dmfsca_path = dmfsca_path or str(os.environ.get("DMFSCA_PATH"))
         self.fsca_tiles = fsca_tiles or [str(x) for x in str(os.environ.get("FSCA_TILES")).split(",")]
+        self.fsca_download_method = fsca_download_method or str(os.environ.get("FSCA_DOWNLOAD_METHOD"))
         self.sin_modis_proj = sin_modis_proj or str(os.environ.get("SIN_MODIS_PROJ"))
         self.fsca_snap_raster = fsca_snap_raster or str(os.environ.get("FSCA_SNAP_RASTER"))
         self.fsca_extent = fsca_extent or str(os.environ.get("FSCA_EXTENT"))
@@ -140,6 +166,7 @@ class Config:
         self.curc_fsca_path = curc_fsca_path or str(os.environ.get("CURC_FSCA_PATH"))
         self.curc_host = curc_host or str(os.environ.get("CURC_HOST"))
         self.curc_identikey = curc_identikey or str(os.environ.get("CURC_IDENTIKEY"))
+        self.curc_ssh_key = curc_ssh_key or str(os.environ.get("CURC_SSH_KEY"))
         # Snow Today (ftp method)
         self.snow_today_fsca_path = snow_today_fsca_path or str(os.environ.get("SNOW_TODAY_FSCA_PATH"))
         self.snow_today_host = snow_today_host or str(os.environ.get("SNOW_TODAY_HOST"))
@@ -165,6 +192,7 @@ class Config:
         self.sensor_path = sensor_path or str(os.environ.get("SENSOR_PATH"))
         self.sensor_list = sensor_list or str(os.environ.get("SENSOR_LIST"))
         self.snm_sensors_shp = snm_sensors_shp or str(os.environ.get("SNM_SENSORS_SHP"))
+        self.sensor_swe_field = sensor_swe_field or str(os.environ.get("SENSOR_SWE_FIELD"))
 
         ##### R Model Configs #####
         self.rscript_exe_path = rscript_exe_path or str(os.environ.get("RSCRIPT_EXE_PATH"))
@@ -187,7 +215,7 @@ class Config:
         self.rmodel_snow_var = rmodel_snow_var or str(os.environ.get("RMODEL_SNOW_VAR", "rcn"))
 
         ##### Tables and Layers Config #####
-        self.domain_list = domain_list or [x for x in str(os.environ.get("DOMAIN_LIST").split(","))]
+        self.domain_list = domain_list or [x.strip() for x in str(os.environ.get("DOMAIN_LIST")).split(",")]
         self.mean_workspace = mean_workspace or str(os.environ.get("MEAN_WORKSPACE"))
         self.ww_watershed_zones = ww_watershed_zones or str(os.environ.get("WW_WATERSHED_ZONES"))
         self.snm_watershed_zones = snm_watershed_zones or str(os.environ.get("SNM_WATERSHED_ZONES"))
@@ -213,6 +241,27 @@ class Config:
         self.proj_geo = proj_geo or int(os.environ.get("PROJ_GEO"))
         self.proj_alb = proj_alb or int(os.environ.get("PROJ_ALB"))
         self.proj_utm = proj_utm or int(os.environ.get("PROJ_UTM"))
+
+        ##### Vetting #####
+        self.model_sensor_err_csv = model_sensor_err_csv or str(os.environ.get("MODEL_SENSOR_ERR_CSV"))
+        self.teams_webhook_url = teams_webhook_url or str(os.environ.get("TEAMS_WEBHOOK_URL"))
+
+        ##### Automatic Daily Run Parameters #####
+        self.conda_env = conda_env or str(os.environ.get("CONDA_ENV"))
+        self.model_run_log_dir = model_run_log_dir or str(os.environ.get("MODEL_RUN_LOG_DIR"))
+        self.max_retries = max_retries or int(os.environ.get("MAX_RETRIES"))
+        self.retry_delay_s = retry_delay_s or int(os.environ.get("RETRY_DELAY_S"))
+        self.stderr_tail_lines = stderr_tail_lines or int(os.environ.get("STDERR_TAIL_LINES"))
+
+        ##### Upload #####
+        self.ww_github_repo = ww_github_repo or str(os.environ.get("WW_GITHUB_REPO"))
+        self.snm_github_repo = snm_github_repo or str(os.environ.get("SNM_GITHUB_REPO"))
+        self.github_token = github_token or str(os.environ.get("GITHUB_TOKEN"))
+
+        self.aws_access_key_id = aws_access_key_id or str(os.environ.get("AWS_ACCESS_KEY_ID"))
+        self.aws_secret_access_key = aws_secret_access_key or str(os.environ.get("AWS_SECRET_ACCESS_KEY"))
+        self.aws_region = aws_region or str(os.environ.get("AWS_REGION"))
+        self.s3_bucket = s3_bucket or str(os.environ.get("S3_BUCKET"))
 
 if __name__ == "__main__":
     config = Config()

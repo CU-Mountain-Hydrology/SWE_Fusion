@@ -1515,7 +1515,10 @@ def get_points_within_raster(shapefile_path, raster_path, id_column="site_id"):
 
 def tables_and_layers(user, year, report_date, mean_date, meanWorkspace, model_run, masking, watershed_zones,
                       band_zones, HUC6_zones, region_zones, case_field_wtrshd, case_field_band, watermask, glacierMask, snapRaster_geon83,
-                      snapRaster_albn83, projGEO, projALB, ProjOut_UTM, run_type="Normal", bias_model_run=None, prev_report_date=None, prev_model_run=None):
+                      snapRaster_albn83, projGEO, projALB, ProjOut_UTM, domains, run_type="Normal", bias_model_run=None, prev_report_date=None, prev_model_run=None,
+                      first: bool = True):
+
+    status = "first" if first else "final"
 
     # set code parameters
     where_clause = """"POLY_AREA" > 100"""
@@ -1527,7 +1530,7 @@ def tables_and_layers(user, year, report_date, mean_date, meanWorkspace, model_r
     # End of Setting Variables
     #######################################################################
     workspaceBase = fr"M:/SWE/WestWide/Spatial_SWE/WW_regression/"
-    resultsWorkspace = workspaceBase + f"RT_report_data/{report_date}_results/"
+    resultsWorkspace = workspaceBase + f"RT_report_data/1_provisional/{report_date}_results/"
 
     os.makedirs(resultsWorkspace, exist_ok=True)
 
@@ -1550,9 +1553,9 @@ def tables_and_layers(user, year, report_date, mean_date, meanWorkspace, model_r
         outWorkspace = resultsWorkspace + bias_model_run + "/"
 
     # meanWorkspace = workspaceBase + "mean_2001_2021_Nodmfsca/"
-    prevRepWorkspace = workspaceBase + f"RT_report_data/{prev_report_date}_results/{prev_model_run}/"
+    prevRepWorkspace = workspaceBase + f"RT_report_data/1_provisional/{prev_report_date}_results/{prev_model_run}/"
     meanMask = outWorkspace + f"{mean_date}_mean_msk.tif"
-    MODSCAG_tif_plus = f"H:/WestUS_Data/Rittger_data/fsca_v2025.0.1_ops/NRT_FSCA_WW_N83/{year}/{report_date}.tif"
+    MODSCAG_tif_plus = f"H:/WestUS_Data/Rittger_data/fsca_VIIRS/NRT_FSCA_WW_N83/{year}/{report_date}_{status}.tif"
     MODSCAG_tif_plus_proj = outWorkspace + f"fSCA_{report_date}_albn83.tif"
     # MODSCAG_tif_plus = f"H:/WestUS_Data/Rittger_data/fsca_v2024.0d/NRT_FSCA_WW_N83/{year}/{report_date}.tif"
 
@@ -1673,7 +1676,8 @@ def tables_and_layers(user, year, report_date, mean_date, meanWorkspace, model_r
     if run_type == "Normal":
         print("Starting process for clipping files....")
 
-        domains = ["SNM", "PNW", "INMT", "SOCN", "NOCN"]
+        # domains = ["SNM", "PNW", "INMT", "SOCN", "NOCN"]
+
         clipFilesWorkspace = "M:/SWE/WestWide/data/boundaries/Domains/DomainCutLines/complete/"
 
         print("making clip workspace...")
@@ -2648,7 +2652,10 @@ import geopandas as gpd
 
 def tables_and_layers_SNM(year, rundate, mean_date, WW_model_run, SNM_results_workspace, watershed_zones, band_zones, region_zones,
                           case_field_wtrshd, case_field_band, watermask, glacier_mask, domain_mask, run_type, snap_raster, WW_results_workspace,
-                          Difference, bias_model_run=None, prev_report_date=None, prev_model_run=None):
+                          Difference, bias_model_run=None, prev_report_date=None, prev_model_run=None, first: bool = True):
+
+    status = "first" if first else "final"
+
     # create directory
     prevRepWorkspace = SNM_results_workspace + f"{prev_report_date}_results/{prev_model_run}/"
     where_clause = """"POLY_AREA" > 100"""
@@ -2682,7 +2689,7 @@ def tables_and_layers_SNM(year, rundate, mean_date, WW_model_run, SNM_results_wo
     SWE_both = outWorkspace + f"SWE_{rundate}_both.tif"
 
     meanMask = outWorkspace + f"{mean_date}_mean_msk.tif"
-    MODSCAG_tif_plus = f"H:/WestUS_Data/Rittger_data/fsca_v2025.0.1_ops/NRT_FSCA_WW_N83/{year}/{rundate}.tif"
+    MODSCAG_tif_plus = f"H:/WestUS_Data/Rittger_data/fsca_VIIRS/NRT_FSCA_WW_N83/{year}/{rundate}_{status}.tif"
     MODSCAG_tif_plus_proj_WW = WW_results_workspace + f"{rundate}_results/{WW_model_run}/" + f"fSCA_{rundate}_albn83.tif"
     MODSCAG_tif_plus_proj = outWorkspace + f"SNM_fSCA_{rundate}_albn83.tif"
 
@@ -3229,6 +3236,7 @@ def SNODAS_Processing(report_date, domain, RunName, NOHRSC_workspace, results_wo
 
     print("Creating SWE in meters ...")
     clear_arcpy_locks()
+    arcpy.env.overwriteOutput = True
     ## Divide by 1000 to get value in meters not mm
     SWEm = Raster(FloatSNODAS) / 1000
     SWEm.save(MeterSNODAS)
@@ -3419,11 +3427,13 @@ def merge_sort_sensors_surveys(report_date, results_workspace, surveys, differen
         snowPillow_proj = results_workspace + f"{report_date}_sensors_albn83.shp"
         IntersctLst = [snowPillow_proj, watershed_shapefile]
         IntersctLstBand = [snowPillow_proj, band_shapefile]
-        arcpy.Merge_management([results_workspace + f"{report_date}_sensors_{domainList[0]}.shp",
-                                results_workspace + f"{report_date}_sensors_{domainList[1]}.shp",
-                                results_workspace + f"{report_date}_sensors_{domainList[2]}.shp",
-                                results_workspace + f"{report_date}_sensors_{domainList[3]}.shp",
-                                results_workspace + f"{report_date}_sensors_{domainList[4]}.shp"], snowPillow_merge)
+        # arcpy.Merge_management([results_workspace + f"{report_date}_sensors_{domainList[0]}.shp",
+        #                         results_workspace + f"{report_date}_sensors_{domainList[1]}.shp",
+        #                         results_workspace + f"{report_date}_sensors_{domainList[2]}.shp",
+        #                         results_workspace + f"{report_date}_sensors_{domainList[3]}.shp",
+        #                         results_workspace + f"{report_date}_sensors_{domainList[4]}.shp"], snowPillow_merge)
+        arcpy.Merge_management([results_workspace + f"{report_date}_sensors_{domain}.shp" for domain in domainList],
+                               snowPillow_merge)
 
         # delete duplicates
         arcpy.DeleteIdentical_management(snowPillow_merge, "Site_ID")
