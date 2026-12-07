@@ -24,7 +24,9 @@ from run.sensor_processing import sensor_survey_processing
 from run.run_R_model import write_simulation_date, run_R_model, apply_domain_log
 from run.utils import make_directories, get_zero_sensors, get_water_year, mark_usethis_useavg
 from run.tables_and_layers import ww_tables_and_layers, snm_tables_and_layers
-from vetting.sensor_plots import model_vs_sensor
+from run.fsca_obs import fsca_obs_viirs
+from run.tables import create_provisional_tables
+# from vetting.sensor_plots import model_vs_sensor
 
 from SWE_Fusion_functions import geopackage_to_shapefile, clear_arcpy_locks
 
@@ -225,6 +227,20 @@ def run_model(date: int, prompt_user: bool=False, reset_checkpoints: bool=False)
                     date=date, domains=["SNM"], model_wCCR=model_wCCR, cfg=cfg,
                 )
                 clear_arcpy_locks()
+
+            # fSCA days since seen ground
+            step(
+                "fsca_observation", "Analyze the average days since fSCA has seen the ground",
+                fsca_obs_viirs,
+                date=date
+            )
+
+            # Create provisional tables for both SNM and WW
+            step(
+                "provisional_tables", "Create provisional tables for WW and SNM",
+                create_provisional_tables,
+                date=date
+            )
 
         # Mark UseThis and UseAvg directories
         # step(
