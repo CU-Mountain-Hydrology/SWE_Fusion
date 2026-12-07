@@ -242,6 +242,39 @@ def download_fsca(date: int, cfg: Config, prompt_user: bool = False, start_date:
         print(f"\033[31mSome fSCA files were not downloaded: {failed}\033[0m")
 
 
+def download_fsca_viirs(water_year: int, cfg: Config, first: bool = True):
+    """
+    Downloads VIIRS fsca netcdf for the current water year, for each tile
+    Currently this data is only available on PetaLibrary so the ftp method does not work.
+    TODO: move configs to the .env
+
+    :param water_year: (YYYY) Water year
+    :param cfg: Configuration object containing environment variables from the .env.
+    :param first: (True/False) If True, download the _first.nc file, otherwise download the _final.nc file.
+    """
+    print("Downloading VIIRS fsca...")
+
+    status = "first" if first else "final"
+
+    for tile in cfg.fsca_tiles:
+        local = f"H:/WestUS_Data/Rittger_data/fsca_VIIRS/NRT_NetCDFs/netcdf/{tile}" # TODO: cfg
+        if not os.path.isdir(local):
+            print(f"Directory not found: {local}")
+            exit(1)
+
+        filepath = f"/pl/active/rittger_ops/spipy/viirs_noaa20_nrt/{tile}_WY{water_year}_{status}.nc" # TODO: cfg
+        remote = f"{cfg.curc_identikey}@{cfg.curc_host}:{filepath}"
+
+        if cfg.curc_ssh_key == "~/.ssh/privatekey" or not cfg.curc_ssh_key:  # No ssh key specified
+            cmd = ["scp", "-o", "StrictHostKeyChecking=no", remote, local]
+        else:
+            cmd = ["scp", "-i", cfg.curc_ssh_key, "-o", "StrictHostKeyChecking=no", remote, local]
+
+        result = subprocess.run(cmd, capture_output=True, text=True)
+        if result.returncode != 0:
+            raise Exception(result.stderr.strip())
+
+
 if __name__ == "__main__":
     config = Config()
     download_fsca(20260522, config)
