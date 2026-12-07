@@ -12,8 +12,21 @@ from collections import Counter
 from pathlib import Path
 from run.utils import get_water_year
 
-
 from config import Config
+
+
+class NoFSCAError(Exception):
+    """
+    The R model reported that fSCA data was unavailable for one or more domains.
+
+    Deliberately subclasses Exception rather than RuntimeError so that existing `except RuntimeError` handlers
+    (such as the one for a failed R run) do not catch it. This error is meant to be fatal.
+    """
+    def __init__(self, date: int, domains: list[str]):
+        self.date = date
+        self.domains = domains
+        super().__init__(f"No fSCA for {date} in domains: {', '.join(domains)}")
+
 
 # Convert the R-style values of "T"/"F" from the .env to booleans
 def _parse_r_bool(value: str, default: str = "F") -> bool:
@@ -27,6 +40,7 @@ class RModelConfig:
     runDate: str    # 'YYYYMMDD' Date the model is simulating
     isCCR: bool
     cfg: InitVar['Config'] # injected Config class
+    first: bool = True  # True -> read the "_first" fSCA tifs, False -> read the "_final" fSCA tifs
 
     # Pulled from .env
     UserName: str = field(init=False)
@@ -48,6 +62,7 @@ class RModelConfig:
 
     # Derived from other configs
     simulationday: str = field(init=False)
+    fscaSuffix: str = field(init=False)  # "_first" or "_final", appended to fSCA/DMFSCA tif names by the R code
     RUNNAME: str = field(init=False)
 
     # ModDomLst: list = field(init=False, default_factory=lambda: ["INMT", "NOCN", "PNW", "SNM", "SOCN"])
@@ -73,6 +88,7 @@ class RModelConfig:
 
         # Derived from other configs
         self.simulationday = datetime.strptime(self.runDate, "%Y%m%d").strftime("%Y-%m-%d")
+        self.fscaSuffix = "_first" if self.first else "_final"
         self.RUNNAME = self._build_runname()
 
     def _build_runname(self) -> str:
@@ -88,7 +104,6 @@ class RModelConfig:
         if not math.isclose(self.SensPer, 0.3):
             parts.append(str(round(self.SensPer * 100)))
         return "_".join(parts)
-
 
 
 def write_simulation_date(date: int, cfg: Config):
@@ -160,6 +175,18 @@ def write_domain_log(r_output: str, date: int, cfg: Config) -> None:
         writer.writerows(rows)
 
 
+def find_no_fsca_domains(r_output: str) -> list[str]:
+    """
+    Returns the domains whose block of the R model output contains the "No fSCA" message.
+    """
+    parts = re.split(r"Model Domain: (\w+)", r_output)
+    return [
+        domain
+        for domain, block in zip(parts[1::2], parts[2::2])
+        if re.search(r"No fSCA", block, re.IGNORECASE)
+    ]
+
+
 def apply_domain_log(date: int, cfg: Config) -> None:
     """
     Sets cfg.domain_list to the domains that ran, according to domains_YYYYMMDD.csv. Does nothing if the file
@@ -175,7 +202,7 @@ def apply_domain_log(date: int, cfg: Config) -> None:
     print(f"Updated domain list to {cfg.domain_list}")
 
 
-def run_R_model(date: int, isCCR: bool, cfg: Config) -> tuple[int, str]:
+def run_R_model(date: int, isCCR: bool, cfg: Config, first: bool = True) -> tuple[int, str]:
     """
     Runs the R model given the parameters defined by date and isCCR, as well as all those set in the .env
     The path to the R code is RMODEL_SCRIPT_PATH in the .env
@@ -184,17 +211,22 @@ def run_R_model(date: int, isCCR: bool, cfg: Config) -> tuple[int, str]:
     :param date: (YYYYMMDD) Date the model will be run on.
     :param isCCR: (bool) True if the model will be run with CoCoRaHs sensors, False otherwise.
     :param cfg: Configuration object containing environment variables and all remaining R model configs from the .env.
+    :param first: (bool) True to read the "_first" fSCA tifs (dmfsca_YYYYMMDD_first.tif, YYYYMMDD_first.tif),
+                  False to read the "_final" ones. Passed to the R code as fscaSuffix in the config JSON.
 
     :return: Tuple of (return code, model run name) where a return code of 0 indicates success.
+
+    :raises RuntimeError: If the R process exits with a non-zero return code.
+    :raises NoFSCAError: If the R model reports "No fSCA" for any domain (R still exits with code 0 in this case).
     """
     # Parse water year from date
     date_f = datetime.strptime(str(date), "%Y%m%d")
     water_year = date_f.year if date_f.month < 10 else date_f.year + 1
 
-    print(f"Generating R model config file for {date} with isCCR={isCCR}...", end="")
+    print(f"Generating R model config file for {date} with isCCR={isCCR}, first={first}...", end="")
     # Parse the oldest date from the snow sensor filepaths. This should always be >= model run date.
     oldest_date = get_sensor_date(date, cfg)
-    model_config = RModelConfig(oldestDate=oldest_date, runDate=str(date), isCCR=isCCR, cfg=cfg)
+    model_config = RModelConfig(oldestDate=oldest_date, runDate=str(date), isCCR=isCCR, cfg=cfg, first=first)
 
     # Save JSON with all configs for this run
     os.makedirs(f"{cfg.rmodel_config_log_dir}/WY{water_year}/{date}", exist_ok=True)
@@ -226,7 +258,13 @@ def run_R_model(date: int, isCCR: bool, cfg: Config) -> tuple[int, str]:
             f"{result.stderr}"
         )
 
+    # Log first so there is a record of which domains ran, then fail hard if any domain had no fSCA
     write_domain_log(result.stdout, date, cfg)
+
+    missing = find_no_fsca_domains(result.stdout)
+    if missing:
+        raise NoFSCAError(date, missing)
+
     apply_domain_log(date, cfg)
 
     return result.returncode, model_config.RUNNAME
@@ -234,4 +272,4 @@ def run_R_model(date: int, isCCR: bool, cfg: Config) -> tuple[int, str]:
 if __name__ == "__main__":
     config = Config()
     # write_simulation_date(20260517, config)
-    run_R_model(20260517, False, config)
+    run_R_model(20260517, False, config, first=True)

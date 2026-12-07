@@ -137,7 +137,7 @@ def run_model(date: int, prompt_user: bool=False, reset_checkpoints: bool=False)
         # clear_arcpy_locks()
 
         # Run model without CCR
-        _, model_woCCR = step("run_R_model_woCCR", "Running R model without CCR", run_R_model, date=date, isCCR=False, cfg=cfg)
+        _, model_woCCR = step("run_R_model_woCCR", "Running R model without CCR", run_R_model, date=date, isCCR=False, cfg=cfg, first=True)
         clear_arcpy_locks()
 
         # Update domain list. Not checkpointed so it happens every run.
