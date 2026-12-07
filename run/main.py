@@ -19,6 +19,7 @@ from download.download_snodas import download_snodas
 from download.download_snowtrax import download_snowtrax
 from download.download_sensors import download_sensors
 from run.fsca_processing import fsca_processing
+from run.fsca_processing_viirs import fsca_processing_viirs
 from run.snodas_processing import snodas_processing
 from run.sensor_processing import sensor_survey_processing
 from run.run_R_model import write_simulation_date, run_R_model, apply_domain_log
@@ -110,7 +111,12 @@ def run_model(date: int, prompt_user: bool=False, reset_checkpoints: bool=False)
         )
 
         # fSCA Processing
-        step("fsca_processing", "Processing fSCA", fsca_processing, date, cfg)
+        # step("fsca_processing", "Processing fSCA", fsca_processing, date, cfg)
+        # MODIS Terra has been decommissioned so we are switching to the VIIRS fSCA products moving forward
+        step("fsca_processing_viirs", "Processing VIIRS fSCA",
+             fsca_processing_viirs,
+             date=date
+        )
         clear_arcpy_locks()
 
         # Set date in text file at SIMULATION_DATE_PATH from the .env
