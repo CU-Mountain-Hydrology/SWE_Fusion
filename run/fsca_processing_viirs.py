@@ -15,6 +15,8 @@ import rasterio
 
 from SWE_Fusion_functions import merge
 
+arcpy.env.overwriteOutput = True
+
 version = "first"
 tile_list = ['h08v04', 'h08v05', 'h09v04', 'h09v05', 'h10v04']
 netCDFs_og = "H:/WestUS_Data/Rittger_data/fsca_VIIRS/NRT_NetCDFs/"
@@ -343,6 +345,25 @@ def fsca_processing_viirs(date: int):
     fsca_processing_tif_viirs(start_date, end_date, version, netCDF_WS, tile_list, output_fscaWS, proj_in, snap_raster,
                               extent, proj_out)
 
+    calculate_dmfsca(
+        fSCA_folder="H:/WestUS_Data/Rittger_data/fsca_VIIRS/NRT_FSCA_WW_N83/",
+        DMFSCA_folder="H:/WestUS_Data/Rittger_data/fsca_VIIRS/NRT_DMFSCA_WW_N83",
+        version=version,
+        wateryear_start=dt(2026, 10, 1),
+        process_start_date=start_date,
+        process_end_date=end_date
+    )
+
+
+if __name__ == "__main__":
+    start_date = dt(2026, 12, 6)
+    end_date = start_date
+
+    # print("Processing fSCA...")
+    # fsca_processing_tif_viirs(start_date, end_date, version, netCDF_WS, tile_list, output_fscaWS, proj_in, snap_raster,
+    #                           extent, proj_out)
+
+    print("Calculating DMFSCA...")
     calculate_dmfsca(
         fSCA_folder="H:/WestUS_Data/Rittger_data/fsca_VIIRS/NRT_FSCA_WW_N83/",
         DMFSCA_folder="H:/WestUS_Data/Rittger_data/fsca_VIIRS/NRT_DMFSCA_WW_N83",
