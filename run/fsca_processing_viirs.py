@@ -13,7 +13,8 @@ from datetime import datetime as dt
 from datetime import timedelta
 import rasterio
 
-from SWE_Fusion_functions import merge
+from SWE_Fusion_functions import merge, create_mean_layer
+from config import Config
 
 arcpy.env.overwriteOutput = True
 
@@ -302,7 +303,7 @@ def fsca_processing_tif_viirs(start_date, end_date, version, netCDF_WS, tile_lis
 
 ########################################################################################################################
 
-def fsca_processing_viirs(date: int):
+def fsca_processing_viirs(date: int, cfg: Config):
     # Set date range
     start_date = dt.strptime(str(date), "%Y%m%d")
     end_date = start_date
@@ -354,21 +355,50 @@ def fsca_processing_viirs(date: int):
         process_end_date=end_date
     )
 
+    # Create mean layer
+    print(f"Creating mean layer for {end_date.strftime('%Y%m%d')}...", end="")
+    try:
+        create_mean_layer(
+            input_workspace=cfg.mean_layer_workspace,
+            output_folder=cfg.mean_layer_output,
+            dateList=[end_date.strftime('%m%d')],  # Date list is only the model run date when running daily
+            start_year=cfg.mean_layer_start_year,
+            end_year=cfg.mean_layer_end_year,
+        )
+        print(". \033[32mDone.\033[0m")
+    except Exception as e:
+        print(f"\n {e}")
+
 
 if __name__ == "__main__":
-    start_date = dt(2026, 12, 6)
+    cfg = Config()
+    start_date = dt(2026, 12, 7)
     end_date = start_date
 
     # print("Processing fSCA...")
     # fsca_processing_tif_viirs(start_date, end_date, version, netCDF_WS, tile_list, output_fscaWS, proj_in, snap_raster,
     #                           extent, proj_out)
 
-    print("Calculating DMFSCA...")
-    calculate_dmfsca(
-        fSCA_folder="H:/WestUS_Data/Rittger_data/fsca_VIIRS/NRT_FSCA_WW_N83/",
-        DMFSCA_folder="H:/WestUS_Data/Rittger_data/fsca_VIIRS/NRT_DMFSCA_WW_N83",
-        version=version,
-        wateryear_start=dt(2026, 10, 1),
-        process_start_date=start_date,
-        process_end_date=end_date
-    )
+    # print("Calculating DMFSCA...")
+    # calculate_dmfsca(
+    #     fSCA_folder="H:/WestUS_Data/Rittger_data/fsca_VIIRS/NRT_FSCA_WW_N83/",
+    #     DMFSCA_folder="H:/WestUS_Data/Rittger_data/fsca_VIIRS/NRT_DMFSCA_WW_N83",
+    #     version=version,
+    #     wateryear_start=dt(2026, 10, 1),
+    #     process_start_date=start_date,
+    #     process_end_date=end_date
+    # )
+
+    # Create mean layer
+    # print(f"Creating mean layer for {end_date.strftime('%Y%m%d')}...", end="")
+    # try:
+    #     create_mean_layer(
+    #         input_workspace=cfg.mean_layer_workspace,
+    #         output_folder=cfg.mean_layer_output,
+    #         dateList=[end_date.strftime('%m%d')],  # Date list is only the model run date when running daily
+    #         start_year=cfg.mean_layer_start_year,
+    #         end_year=cfg.mean_layer_end_year,
+    #     )
+    #     print(". \033[32mDone.\033[0m")
+    # except Exception as e:
+    #     print(f"\n {e}")

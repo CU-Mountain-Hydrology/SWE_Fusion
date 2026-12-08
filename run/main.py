@@ -120,7 +120,7 @@ def run_model(date: int, prompt_user: bool=False, reset_checkpoints: bool=False,
         # MODIS Terra has been decommissioned so we are switching to the VIIRS fSCA products moving forward
         step("fsca_processing_viirs", "Processing VIIRS fSCA",
              fsca_processing_viirs,
-             date=date
+             date=date, cfg=cfg
         )
         clear_arcpy_locks()
 
