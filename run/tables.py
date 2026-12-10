@@ -2,20 +2,18 @@
 TODO: pass config variables rather than hardcoded rundate variables
 """
 import shutil
-import pandas as pd
-import os
 import arcpy
-import time
 import numpy as np
 import os
-import glob
 import csv
-import pandas as pd
 from datetime import datetime as dt
 from collections import defaultdict
 import glob
 import re
 import pandas as pd
+
+from run.utils import get_water_year
+from config import Config
 
 pd.options.mode.chained_assignment = None
 # TURN OFF PROCESSING SO IT DOESN'T CRASH FOR NO REASON WHATSOEVER
@@ -24,20 +22,20 @@ arcpy.env.parallelProcessingFactor = "0"
 ######################################
 # RUNDATE VARIABLES
 ######################################
-water_year = 2027
+# water_year = 2027
 # rundate = "20261202"
-fsca_version = "first"
-WW_model_run = "RT_CanAdj_rcn_woCCR_nofscamskSens"
-SNM_model_run = "RT_CanAdj_rcn_woCCR_nofscamskSens"
+# fsca_version = "first"
+# WW_model_run = "RT_CanAdj_rcn_woCCR_nofscamskSens"
+# SNM_model_run = "RT_CanAdj_rcn_woCCR_nofscamskSens"
 aso_symbol = "§"
 survey_date = "20260501"
 ## results workspaces
-SNM_results_workspace = "J:/Spatial_SWE/SNM_regression/RT_report_data/"
-WW_results_workspace = "W:/Spatial_SWE/WW_regression/RT_report_data/"
+# SNM_results_workspace = "J:/Spatial_SWE/SNM_regression/RT_report_data/"
+# WW_results_workspace = "W:/Spatial_SWE/WW_regression/RT_report_data/"
 
 ## reporting workspaces
-WW_reports_workspace = f"W:/documents/{water_year}_RT_Reports/"
-SNM_reports_workspace = f"J:/paperwork/0_UCSB_DWR_Project/{water_year}_RT_Reports/"
+# WW_reports_workspace = f"W:/documents/{water_year}_RT_Reports/"
+# SNM_reports_workspace = f"J:/paperwork/0_UCSB_DWR_Project/{water_year}_RT_Reports/"
 
 # WW_csv_path = rf"{WW_reports_workspace}/{rundate}_RT_report/{WW_model_run}/Tables/"
 # WW_out_folder = rf"{WW_csv_path}/forUpload/"
@@ -67,7 +65,7 @@ def parse_sensors(s):
             return np.nan, 0
 
 def WW_tables_for_report_provisional(rundate, modelRunName, averageRunName, results_workspace, reports_workspace, aso_bc_basins,
-                         aso_symbol, survey_date=None, surveys_use=False, DSO=False):
+                         aso_symbol, survey_date=None, surveys_use=False, DSO=False, fsca_version="first"):
 
     # make dir if it doesn't already exists
     os.makedirs(reports_workspace + f"{modelRunName}", exist_ok=True)
@@ -592,7 +590,7 @@ def WW_tables_for_report_provisional(rundate, modelRunName, averageRunName, resu
         df_wtshd_tbl.to_csv(tables_workspace + f"{abbrev}_{rundate}_table{wtshTableIndex[f'{abbrev}']}_raw.csv", index=False)
 
 def SNM_tables_for_report_provisional(rundate, modelRunName, averageRunName, results_workspace, reports_workspace,
-                          aso_bc_basins, aso_symbol,survey_date=None,surveys_use=False, DSO=False):
+                          aso_bc_basins, aso_symbol,survey_date=None,surveys_use=False, DSO=False, fsca_version="first"):
     os.makedirs(reports_workspace + f"{modelRunName}", exist_ok=True)
     # dictionaries
     elevationBands = {
@@ -909,7 +907,7 @@ def SNM_tables_for_report_provisional(rundate, modelRunName, averageRunName, res
                         index=False)
 
 def WW_tables_for_report_final(rundate, modelRunName, averageRunName, results_workspace, reports_workspace, aso_bc_basins,
-                         aso_symbol, survey_date=None, surveys_use=False, DSO=False):
+                         aso_symbol, survey_date=None, surveys_use=False, DSO=False, fsca_version="final"):
 
     # make dir if it doesn't already exists
     os.makedirs(reports_workspace + f"{modelRunName}", exist_ok=True)
@@ -1435,7 +1433,7 @@ def WW_tables_for_report_final(rundate, modelRunName, averageRunName, results_wo
         df_wtshd_tbl.to_csv(tables_workspace + f"{abbrev}_{rundate}_table{wtshTableIndex[f'{abbrev}']}_raw.csv", index=False)
 
 def SNM_tables_for_report_final(rundate, modelRunName, averageRunName, results_workspace, reports_workspace,
-                          aso_bc_basins, aso_symbol,survey_date=None,surveys_use=False, DSO=False):
+                          aso_bc_basins, aso_symbol,survey_date=None,surveys_use=False, DSO=False, fsca_version="final"):
     os.makedirs(reports_workspace + f"{modelRunName}", exist_ok=True)
     # dictionaries
     elevationBands = {
@@ -1754,7 +1752,7 @@ def SNM_tables_for_report_final(rundate, modelRunName, averageRunName, results_w
                         index=False)
 
 def WW_table_edits_provisional(rundate, out_folder, csv_path, domain_list, swe_in_cap=400,
-                               per_avg_cap=300, DOS_threshold=7, DSO=False):
+                               per_avg_cap=300, DOS_threshold=7, DSO=False, version: str = "provisional"):
 
     ## set new date structure
     date_obj = dt.strptime(rundate, "%Y%m%d")
@@ -1881,7 +1879,7 @@ def WW_table_edits_provisional(rundate, out_folder, csv_path, domain_list, swe_i
 
         output_file = os.path.join(
             out_folder,
-            f"{domain}_{rundate}_table{table_num}_provisional.csv"
+            f"{domain}_{rundate}_table{table_num}_{version}.csv"
         )
 
         date_header = [
@@ -1908,7 +1906,7 @@ def WW_table_edits_provisional(rundate, out_folder, csv_path, domain_list, swe_i
 
 
 def SNM_table_edits_provisional(rundate, out_folder, csv_path, swe_in_cap=400,
-                               per_avg_cap=300, DOS_threshold=7, DSO=False):
+                               per_avg_cap=300, DOS_threshold=7, DSO=False, version: str = "provisional"):
 
     # ============================================================
     # 1. DATE FORMATTING
@@ -1936,6 +1934,7 @@ def SNM_table_edits_provisional(rundate, out_folder, csv_path, swe_in_cap=400,
         file for file in glob.glob(pattern)
         if not file.endswith("_raw.csv")
         and not file.endswith("_provisional.csv")
+        and not file.endswith("_fsca_updated.csv")
     ])
 
     # ============================================================
@@ -2017,7 +2016,7 @@ def SNM_table_edits_provisional(rundate, out_folder, csv_path, swe_in_cap=400,
         # ========================================================
         output_file = os.path.join(
             out_folder,
-            f"SNM_{rundate}_table{table_num}_provisional.csv"
+            f"SNM_{rundate}_table{table_num}_{version}.csv"
         )
 
         with open(file, "r", encoding="utf-8-sig", newline="") as f:
@@ -2220,6 +2219,8 @@ def SNM_table_edits_final(rundate, out_folder, csv_path, swe_in_cap=400,
         file for file in glob.glob(pattern)
         if not file.endswith("_raw.csv")
         and not file.endswith("_provisional.csv")
+        and not file.endswith("_fsca_updated.csv"
+        )
     ])
 
     # ============================================================
@@ -2352,28 +2353,47 @@ SNM_table_edits_provisional(rundate=rundate, out_folder=f"{SNM_reports_workspace
 # #
 # SNM_table_edits_final(rundate=rundate, out_folder=f"{SNM_reports_workspace}/00_final_tables/", csv_path=f"{SNM_reports_workspace}/00_final_tables/{rundate}/{WW_model_run}/Tables/", swe_in_cap=400, per_avg_cap=300, DOS_threshold=7, DSO=True)
 
-def create_provisional_tables(date: int):
+def create_provisional_tables(date: int, cfg: Config, version: str = "provisional", model_run: str = "RT_CanAdj_rcn_woCCR_nofscamskSens"):
     date_s = str(date)
     WW_ASO_biasCorr_basins = []
     SNM_ASO_biasCorr_basins = []
-    WW_tables_for_report_provisional(rundate=date_s, modelRunName=WW_model_run, averageRunName=WW_model_run,
-                                     results_workspace=WW_results_workspace + f"1_provisional/{date_s}_results/",
-                                     reports_workspace=WW_reports_workspace + f"00_provisional_tables/{date_s}/",
-                                     aso_bc_basins=WW_ASO_biasCorr_basins, aso_symbol=aso_symbol,
-                                     surveys_use=False, survey_date=survey_date, DSO=True)
 
-    SNM_tables_for_report_provisional(rundate=date_s, modelRunName=SNM_model_run, averageRunName=SNM_model_run,
-                                      results_workspace=SNM_results_workspace + f"1_provisional/{date_s}_results/",
-                                      reports_workspace=SNM_reports_workspace + f"00_provisional_tables/{date_s}/",
-                                      aso_bc_basins=SNM_ASO_biasCorr_basins,
-                                      aso_symbol=aso_symbol, surveys_use=False, survey_date=survey_date, DSO=True)
+    if version in ["fsca_updated", "final"]:
+        fsca_version = "final"
+    else: # "provisional"
+        fsca_version = "first"
 
-    WW_table_edits_provisional(rundate=date_s, out_folder=f"{WW_reports_workspace}/00_provisional_tables/",
-                               csv_path=f"{WW_reports_workspace}/00_provisional_tables/{date_s}/{WW_model_run}/Tables/",
-                               domain_list=table_domain_list, swe_in_cap=400, per_avg_cap=300, DOS_threshold=7,
-                               DSO=True)
+    # Reports workspaces
+    ww_reports_workspace = cfg.ww_reports_workspace.format(year=get_water_year(date))
+    snm_reports_workspace = cfg.snm_reports_workspace.format(year=get_water_year(date))
 
-    SNM_table_edits_provisional(rundate=date_s, out_folder=f"{SNM_reports_workspace}/00_provisional_tables/",
-                                csv_path=f"{SNM_reports_workspace}/00_provisional_tables/{date_s}/{WW_model_run}/Tables/",
-                                swe_in_cap=400, per_avg_cap=300, DOS_threshold=7, DSO=True)
+    # Results workspaces
+    ww_results_workspace = f"{cfg.ww_results_workspace}/1_{version}/{date_s}_results/"
+    snm_results_workspace = f"{cfg.snm_results_workspace}/1_{version}/{date_s}_results/"
+
+    if version in ["provisional","fsca_updated"]:
+        WW_tables_for_report_provisional(rundate=date_s, modelRunName=model_run, averageRunName=model_run,
+                                         results_workspace=ww_results_workspace,
+                                         reports_workspace=ww_reports_workspace + f"00_provisional_tables/{date_s}/",
+                                         aso_bc_basins=WW_ASO_biasCorr_basins, aso_symbol=aso_symbol,
+                                         surveys_use=False, survey_date=survey_date, DSO=True, fsca_version=fsca_version)
+
+        SNM_tables_for_report_provisional(rundate=date_s, modelRunName=model_run, averageRunName=model_run,
+                                          results_workspace=snm_results_workspace,
+                                          reports_workspace=snm_reports_workspace + f"00_provisional_tables/{date_s}/",
+                                          aso_bc_basins=SNM_ASO_biasCorr_basins,
+                                          aso_symbol=aso_symbol, surveys_use=False, survey_date=survey_date, DSO=True,
+                                          fsca_version=fsca_version)
+
+        WW_table_edits_provisional(rundate=date_s, out_folder=f"{ww_reports_workspace}/00_provisional_tables/",
+                                   csv_path=f"{ww_reports_workspace}/00_provisional_tables/{date_s}/{model_run}/Tables/",
+                                   domain_list=table_domain_list, swe_in_cap=400, per_avg_cap=300, DOS_threshold=7,
+                                   DSO=True, version=version)
+
+        SNM_table_edits_provisional(rundate=date_s, out_folder=f"{snm_reports_workspace}/00_provisional_tables/",
+                                    csv_path=f"{snm_reports_workspace}/00_provisional_tables/{date_s}/{model_run}/Tables/",
+                                    swe_in_cap=400, per_avg_cap=300, DOS_threshold=7, DSO=True, version=version)
+    else:
+        # TODO: Call _final functions
+        raise Exception("Final tables not yet supported. Add calls to _final functions.")
 

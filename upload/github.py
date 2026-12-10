@@ -47,44 +47,61 @@ def upload_to_github(
     return r.json()["content"]["html_url"]
 
 
-def upload_tables(date: int, cfg: Config, provisional: bool = True):
+def upload_tables(date: int, cfg: Config, version: str = "provisional"):
     """
     Uploads the basin-wide and elevation-banded tables to the corresponding GitHub repos.
 
+    "fsca_updated" tables are uploaded under the "provisional" filename, overwriting
+    the provisional tables already on GitHub.
+
     :param date: (YYYYMMDD) Date to upload the tables for
     :param cfg: Configuration object containing environment variables set in the .env
-    :param provisional: True to upload provisional tables, False to upload final tables
+    :param version: (str) Version of the model ("provisional", "fsca_updated", or "final")
     """
+    if version not in ["provisional", "fsca_updated", "final"]:
+        raise ValueError(f"Unknown version: {version}")
+
     # Update domain list from the model run csv
     apply_domain_log(date, cfg)
 
-    status = "provisional" if provisional else "final"
+    status = "final" if version == "final" else "provisional"
+    water_year = get_water_year(date)
+
+    if version == "fsca_updated":
+        message = f"Overwriting {date} provisional tables with updated fSCA."
+    else:
+        message = f"Automatic upload of {date} tables."
 
     # West-Wide
     for domain in cfg.domain_list:
         if domain == "SNM":
-            table_dir = f"{cfg.snm_reports_workspace.format(year=get_water_year(date))}/00_{status}_tables"
+            workspace = cfg.snm_reports_workspace
+            repo = cfg.snm_github_repo
+            repo_label = "Sierras"
         else:
-            table_dir = f"{cfg.ww_reports_workspace.format(year=get_water_year(date))}/00_{status}_tables"
-        domain_tables = sorted(glob.glob(os.path.join(table_dir, f"{domain}_{date}*_{status}.csv")))
+            workspace = cfg.ww_reports_workspace
+            repo = cfg.ww_github_repo
+            repo_label = "WestWide"
+
+        table_dir = f"{workspace.format(year=water_year)}/00_{status}_tables"
+        domain_tables = sorted(glob.glob(os.path.join(table_dir, f"{domain}_{date}*_{version}.csv")))
 
         if not domain_tables:
             print(f"Error - No tables to upload for {domain}. Skipping domain.")
 
         for table in domain_tables:
             basename = os.path.basename(table)
+            # Only changes the name for fsca_updated files
+            upload_name = basename.replace("_fsca_updated.csv", "_provisional.csv")
+
             link = upload_to_github(
                 local_path = table,
-                repo = cfg.ww_github_repo if domain != "SNM" else cfg.snm_github_repo,
-                repo_path = f"WY_{get_water_year(date)}/{basename}",
-                message = f"Automatic upload of {date} tables.",
+                repo = repo,
+                repo_path = f"WY_{water_year}/{upload_name}",
+                message = message,
                 token = cfg.github_token,
             )
-            if domain == "SNM":
-                print(f"Uploaded {table} to Sierras GitHub: {link}")
-            else:
-                print(f"Uploaded {table} to WestWide GitHub: {link}")
-
+            print(f"Uploaded {table} to {repo_label} GitHub: {link}")
 
 
 def upload_reports(date: int, cfg: Config):
@@ -97,4 +114,4 @@ def upload_reports(date: int, cfg: Config):
 
 if __name__ == "__main__":
     config = Config()
-    upload_tables(20261129, config, provisional=True)
+    upload_tables(20261129, config, version="provisional")

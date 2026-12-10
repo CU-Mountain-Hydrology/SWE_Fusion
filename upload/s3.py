@@ -9,21 +9,20 @@ from config import Config
 from run.run_R_model import apply_domain_log
 from run.utils import get_water_year
 
-def _get_p8_raster(date: int, domain: str, cfg: Config, provisional: bool):
+def _get_p8_raster(date: int, domain: str, cfg: Config, version: str = "provisional"):
     """
     Gets the path to the WW p8 swe raster for the specified date
 
     :param date: (YYYYMMDD) Date to get the raster for
     :param domain: "WW" or "SNM"
     :param cfg: Configuration object containing environment variables set in the .env
-    :param provisional: True = Provisional, False = Final
+    :param version: (str) Version of the model ("provisional", "fsca_updated", or "final")
     """
     # Select which model run output folder to pull from
-    # TODO: provisional vs final
     if domain == "WW":
-        results_dir = f"{cfg.ww_results_workspace}/{date}_results"
+        results_dir = f"{cfg.ww_results_workspace}/1_{version}/{date}_results"
     elif domain == "SNM":
-        results_dir = f"{cfg.snm_results_workspace}/{date}_results"
+        results_dir = f"{cfg.snm_results_workspace}/1_{version}/{date}_results"
     else:
         raise ValueError(f"Unknown domain: {domain}. Valid options: 'WW', 'SNM'")
     model_runs = [
@@ -113,11 +112,11 @@ def list_s3_files(cfg: Config, prefix: str | None = None) -> list[str]:
     return keys
 
 
-def delete_s3_file(date: int, cfg: Config, provisional: bool):
+def delete_s3_file(date: int, cfg: Config, domain: str, provisional: bool):
     """
     TODO: docs
     """
-    key = _get_raster_key(date, provisional)
+    key = _get_raster_key(date, domain, provisional)
 
     s3 = boto3.client(
         "s3",
@@ -142,14 +141,21 @@ def delete_s3_file(date: int, cfg: Config, provisional: bool):
     print(f"Deleted s3://{cfg.s3_bucket}/{key}")
 
 
-def upload_swe_raster(date: int, cfg: Config, provisional: bool = True):
+def upload_swe_raster(date: int, cfg: Config, version: str = "provisional"):
     """
     TODO: docs
     """
+    if version in ["provisional","fsca_updated"]:
+        provisional = True
+    elif version == "final":
+        provisional = False
+    else:
+        raise ValueError(f"Invalid version: {version}. Options: 'provisional', 'fsca_updated', 'final'")
+
     # Upload WW raster
     uri = upload_to_s3(
         cfg=cfg,
-        local_path=_get_p8_raster(date, "WW", cfg, provisional),
+        local_path=_get_p8_raster(date, "WW", cfg, version=version),
         key=_get_raster_key(date, "WW", provisional),
         extra_args={"ServerSideEncryption": "AES256"},
     )
@@ -162,7 +168,7 @@ def upload_swe_raster(date: int, cfg: Config, provisional: bool = True):
         # Upload SNM raster
         uri = upload_to_s3(
             cfg=cfg,
-            local_path=_get_p8_raster(date, "SNM", cfg, provisional),
+            local_path=_get_p8_raster(date, "SNM", cfg, version=version),
             key=_get_raster_key(date, "SNM", provisional),
             extra_args={"ServerSideEncryption": "AES256"},
         )
@@ -171,7 +177,8 @@ def upload_swe_raster(date: int, cfg: Config, provisional: bool = True):
 
 if __name__ == "__main__":
     config = Config()
-    # print(_get_p8_raster(20261129, config))
-    # upload_swe_raster(20261201, config, provisional=True)
-    # delete_s3_file(20261129, config, provisional=True)
+    # version="provisional"
+    # print(_get_p8_raster(20261129, config, version=version))
+    # upload_swe_raster(20261201, config, version=version)
+    # delete_s3_file(20261129, config, "WW", provisional=True)
     # print(list_s3_files(cfg=config, prefix="NRT/provisional/"))

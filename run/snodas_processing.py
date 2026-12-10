@@ -3,13 +3,18 @@
 
 import arcpy
 import os
+import gzip
+import shutil
+from arcpy.sa import SetNull, Raster, ExtractByMask, Con, ZonalStatisticsAsTable
+import pandas as pd
+import geopandas as gpd
 
 from config import Config
 from run.utils import make_directories
 from download.download_snodas import download_snodas
-from SWE_Fusion_functions import SNODAS_Processing
+from SWE_Fusion_functions import clear_arcpy_locks
 
-def snodas_processing(date: int, domain: str, model_woCCR: str, cfg: Config):
+def snodas_processing(date: int, domain: str, model_woCCR: str, cfg: Config, version: str = "provisional"):
     """
     This is a wrapper to call the SNODAS_Processing() function from SWE_Fusion_functions.py, with added error handling.
     Once the function is refactored completely this won't be necessary
@@ -18,6 +23,7 @@ def snodas_processing(date: int, domain: str, model_woCCR: str, cfg: Config):
     :param domain: (str) "WW" or "SNM". The domain to proces
     :param model_woCCR: (str) Name of model run without CoCoRaHs sensors
     :param cfg: Configuration object containing environment variables from the .env.
+    :param version: (str) Version of the model ("provisional", "fsca_updated", or "final")
     """
 
     # Confirm that SNODAS data has been downloaded
@@ -26,13 +32,13 @@ def snodas_processing(date: int, domain: str, model_woCCR: str, cfg: Config):
 
     if domain == "WW":
         # Confirm results directory exists
-        if not os.path.exists(f"{cfg.ww_results_workspace}/{date}_results"):
-            make_directories(date, cfg)
+        if not os.path.exists(f"{cfg.ww_results_workspace}/1_{version}/{date}_results"):
+            make_directories(date, cfg, report_dirs=False, version=version)
 
         try:
             SNODAS_Processing(
                 report_date=str(date), domain="WW", RunName=model_woCCR, NOHRSC_workspace=cfg.ww_nohrsc_workspace,
-                results_workspace=cfg.ww_results_workspace,
+                results_workspace=f"{cfg.ww_results_workspace}/1_{version}/",
                 projin=arcpy.SpatialReference(cfg.proj_geo), projout=arcpy.SpatialReference(cfg.proj_alb), Cellsize=500,
                 snapRaster=cfg.ww_snap_raster_albn83, watermask=cfg.water_mask, glacierMask=cfg.glacier_mask,
                 band_zones=cfg.ww_band_zones, watershed_zones=cfg.ww_watershed_zones, unzip_SNODAS="Y"
@@ -43,14 +49,14 @@ def snodas_processing(date: int, domain: str, model_woCCR: str, cfg: Config):
 
     elif domain == "SNM":
         # Confirm results directory exists
-        if not os.path.exists(f"{cfg.snm_results_workspace}/{date}_results"):
-            make_directories(date, cfg)
+        if not os.path.exists(f"{cfg.snm_results_workspace}/1_{version}/{date}_results"):
+            make_directories(date, cfg, report_dirs=False, version=version)
 
         try:
             # TODO: why does this use ww_nohrsc_workspace? snm_nohrsc_workspace is never used
             SNODAS_Processing(
                 report_date=str(date), domain="SNM", RunName=model_woCCR, NOHRSC_workspace=cfg.ww_nohrsc_workspace,
-                results_workspace=cfg.snm_results_workspace,
+                results_workspace=f"{cfg.snm_results_workspace}/1_{version}",
                 projin=arcpy.SpatialReference(cfg.proj_geo), projout=arcpy.SpatialReference(cfg.proj_alb), Cellsize=500,
                 snapRaster=cfg.snm_snap_raster_albn83,
                 watermask=cfg.water_mask, glacierMask=cfg.glacier_mask,
@@ -70,7 +76,6 @@ if __name__ == "__main__":
      snodas_processing(20260630, "WW", "RT_CanAdj_rcn_woCCR_nofscamskSens_noMdlFsca", config)
 
 # TODO: refactor the copied-over function below for improved error handling, performance, and integration with Config class
-"""
 def SNODAS_Processing(report_date, domain, RunName, NOHRSC_workspace, results_workspace,
                          projin, projout, Cellsize, snapRaster, watermask, glacierMask, band_zones, watershed_zones, unzip_SNODAS,
                       dwr_mask=None):
@@ -185,6 +190,7 @@ def SNODAS_Processing(report_date, domain, RunName, NOHRSC_workspace, results_wo
 
     print("Creating SWE in meters ...")
     clear_arcpy_locks()
+    arcpy.env.overwriteOutput = True
     ## Divide by 1000 to get value in meters not mm
     SWEm = Raster(FloatSNODAS) / 1000
     SWEm.save(MeterSNODAS)
@@ -278,4 +284,3 @@ def SNODAS_Processing(report_date, domain, RunName, NOHRSC_workspace, results_wo
     snodas_band_df.to_csv(SWEbandtableCSV, index=False)
 
     arcpy.env.workspace = None
-"""

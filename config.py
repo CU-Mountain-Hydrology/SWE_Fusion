@@ -19,6 +19,9 @@ class Config:
         ##### Results and Report Directories #####
         ww_results_workspace: str = None,
         snm_results_workspace: str = None,
+        provisional_dir: str = None,
+        fsca_updated_dir: str = None,
+        final_dir: str = None,
         ww_reports_workspace: str = None,
         snm_reports_workspace: str = None,
 
@@ -146,6 +149,9 @@ class Config:
         #####  Results and Report Directories #####
         self.ww_results_workspace = ww_results_workspace or str(os.environ.get("WW_RESULTS_WORKSPACE"))
         self.snm_results_workspace = snm_results_workspace or str(os.environ.get("SNM_RESULTS_WORKSPACE"))
+        self.provisional_dir = provisional_dir or str(os.environ.get("PROVISIONAL_DIR"))
+        self.fsca_updated_dir = fsca_updated_dir or str(os.environ.get("FSCA_UPDATED_DIR"))
+        self.final_dir = final_dir or str(os.environ.get("FINAL_DIR"))
         self.ww_reports_workspace = ww_reports_workspace or str(os.environ.get("WW_REPORTS_WORKSPACE"))
         self.snm_reports_workspace = snm_reports_workspace or str(os.environ.get("SNM_REPORTS_WORKSPACE"))
 

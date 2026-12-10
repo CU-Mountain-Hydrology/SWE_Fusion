@@ -6,7 +6,7 @@ from datetime import datetime as dt
 
 from config import Config
 
-def make_directories(date: int, cfg: Config, report_dirs: bool = True):
+def make_directories(date: int, cfg: Config, report_dirs: bool = True, version: str = "provisional"):
     """
     Makes the results and report directories, along with any necessary subdirectories.
     Unlike in the original SWE_FUSION.py, the MODIS directory does not need to be made here since it is now handled
@@ -16,14 +16,16 @@ def make_directories(date: int, cfg: Config, report_dirs: bool = True):
 
     :param date: int (YYYYMMDD) Date the model is run on.
     :param cfg: Configuration object containing environment variables from the .env.
+    :param report_dirs: True to make report directories, False otherwise.
+    :param version: (str) Version of the model ("provisional", "fsca_updated", or "final")
 
     """
     print(f"Making results and report directories for {date}...",end="")
 
     # Make results directories
-    os.makedirs(f"{cfg.ww_results_workspace}/{date}_results", exist_ok=True)
+    os.makedirs(f"{cfg.ww_results_workspace}/1_{version}/{date}_results", exist_ok=True)
     if "SNM" in cfg.domain_list:
-        os.makedirs(f"{cfg.snm_results_workspace}/{date}_results", exist_ok=True)
+        os.makedirs(f"{cfg.snm_results_workspace}/1_{version}/{date}_results", exist_ok=True)
 
     # Make report directories
     if report_dirs:
@@ -42,7 +44,7 @@ def make_directories(date: int, cfg: Config, report_dirs: bool = True):
     print(". \033[32mDone.\033[0m")
 
 
-def mark_usethis_useavg(date: int, cfg: Config):
+def mark_usethis_useavg(date: int, cfg: Config, version: str = "provisional"):
     """
     Marks the different model run directories with UseThis and UseAvg in both the results and reports directories for
     both WW and SNM. This function is called before any ASO processing, so the directories may need to be renamed after
@@ -60,6 +62,7 @@ def mark_usethis_useavg(date: int, cfg: Config):
 
     :param date: (YYYYMMDD) Date to rename the directories for.
     :param cfg: Configuration object containing environment variables from the .env.
+    :param version: (str) Version of the model ("provisional", "fsca_updated", or "final")
     """
     import shutil
     import time
@@ -68,9 +71,9 @@ def mark_usethis_useavg(date: int, cfg: Config):
 
     year = dt.strptime(str(date), "%Y%m%d").year
     directories = {
-        "ww_results": f"{cfg.ww_results_workspace}/{date}_results",
+        "ww_results": f"{cfg.ww_results_workspace}/1_{version}/{date}_results",
         "ww_report": f"{cfg.ww_reports_workspace.format(year=get_water_year(year))}/{date}_RT_report",
-        "snm_results": f"{cfg.snm_results_workspace}/{date}_results",
+        "snm_results": f"{cfg.snm_results_workspace}/1_{version}/{date}_results",
         "snm_report": f"{cfg.snm_reports_workspace.format(year=get_water_year(year))}/{date}_RT_report",
     }
 
@@ -134,22 +137,23 @@ def get_water_year(date: int) -> int:
     return date_f.year + 1 if date_f >= dt(date_f.year, 10, 1) else date_f.year
 
 
-def get_previous_model_run(date: int, domain: str, cfg: Config) -> tuple[int, str]:
+def get_previous_model_run(date: int, domain: str, cfg: Config, version: str = "provisional") -> tuple[int, str]:
     """
     Gets the date and name of the model run prior to (not including) the given date.
 
     :param date: (YYYYMMDD) The date to get the model run for.
     :param domain: (str) The domain to get the model run for ("WW" or "SNM")
     :param cfg: Configuration object containing environment variables from the .env.
+    :param version: (str) Version of the model ("provisional", "fsca_updated", or "final")
 
     :return: tuple[int,str] The date and name of the model run prior to the given date.
     """
     results_workspace = None
     match domain:
         case "WW":
-            results_workspace = cfg.ww_results_workspace
+            results_workspace = f"{cfg.ww_results_workspace}/1_{version}"
         case "SNM":
-            results_workspace = cfg.snm_results_workspace
+            results_workspace = f"{cfg.snm_results_workspace}/1_{version}"
         case _:
             print(f"Error - get_previous_model_run: domain {domain} not recognized!")
             return 0, ""
@@ -186,7 +190,7 @@ def get_previous_model_run(date: int, domain: str, cfg: Config) -> tuple[int, st
 
 
 from SWE_Fusion_functions import zero_CCR_sensors
-def get_zero_sensors(date: int, domains: list[str], model_wCCR: str, cfg: Config):
+def get_zero_sensors(date: int, domains: list[str], model_wCCR: str, cfg: Config, version: str = "provisional"):
     """
     Wrapper for calling zero_CCR_sensors
     TODO: refactor original function to incorporate into pipeline
@@ -196,13 +200,14 @@ def get_zero_sensors(date: int, domains: list[str], model_wCCR: str, cfg: Config
     :param domains: (list[str]) The list of domains to get zero sensors for.
     :param model_wCCR: Name of the model run with CoCoRaHS sensors enabled
     :param cfg: Configuration object containing environment variables from the .env.
+    :param version: (str) Version of the model ("provisional", "fsca_updated", or "final")
     """
     # When running on only SNM, use SNM results workspace
     if domains == ["SNM"]:
-        results_workspace = cfg.snm_results_workspace
+        results_workspace = f"{cfg.snm_results_workspace}/1_{version}/"
         sensors_path = "{results_workspace}/{date}_results/SNM_{date}_sensors_albn83.shp"
     else:
-        results_workspace = cfg.ww_results_workspace
+        results_workspace = f"{cfg.ww_results_workspace}/1_{version}/"
         sensors_path = "{results_workspace}/{date}_results/{date}_sensors_{domain}.shp"
 
 

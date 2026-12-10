@@ -1,12 +1,14 @@
 # run/sensor_processing.py
 
 import arcpy
+import gc
+import pandas as pd
+import geopandas as gpd
 
 from config import Config
 from run.utils import get_previous_model_run, get_water_year
-from SWE_Fusion_functions import merge_sort_sensors_surveys
 
-def sensor_survey_processing(date: int, domain: str, surveys_use: str, cfg: Config):
+def sensor_survey_processing(date: int, domain: str, surveys_use: str, cfg: Config, version: str = "provisional"):
     """
     This is a wrapper to call the merge_sort_sensor_survey() function from SWE_Fusion_functions.py,
     with added error handling. Eventually I would like to refactor the function entirely and then this won't be needed.
@@ -15,10 +17,11 @@ def sensor_survey_processing(date: int, domain: str, surveys_use: str, cfg: Conf
     :param domain:
     :param surveys_use:
     :param cfg:
+    :param version: "provisional" or "fsca_updated" or "final"
     """
     if domain == "WW":
         # Get previous run date to know if differencing should be used
-        prev_ww_rundate, _ = get_previous_model_run(date=date, domain="WW", cfg=cfg)
+        prev_ww_rundate, _ = get_previous_model_run(date=date, domain="WW", cfg=cfg, version=version)
 
         # Now that we are running daily, do not include comparison to the previous report
         difference = "N"
@@ -29,17 +32,17 @@ def sensor_survey_processing(date: int, domain: str, surveys_use: str, cfg: Conf
 
         # Process & Sort WW sensors & surveys
         merge_sort_sensors_surveys(
-            report_date=str(date), results_workspace=f"{cfg.ww_results_workspace}{date}_results/",
+            report_date=str(date), results_workspace=f"{cfg.ww_results_workspace}/1_{version}/{date}_results/",
             surveys=surveys_use, difference=difference,
             watershed_shapefile=cfg.ww_watershed_shapefile, case_field_wtrshd=cfg.case_field_watershed,
             case_field_band=cfg.case_field_band, band_shapefile=cfg.ww_band_shapefile,
             projOut=arcpy.SpatialReference(cfg.proj_alb), merge="Y",
             domainList=cfg.domain_list, prev_report_date=str(prev_ww_rundate),
-            prev_results_workspace=f"{cfg.ww_results_workspace}/{prev_ww_rundate}_results/")
+            prev_results_workspace=f"{cfg.ww_results_workspace}/1_{version}/{prev_ww_rundate}_results/")
 
     elif domain == "SNM":
         # Get previous run date to know if differencing should be used
-        prev_snm_rundate, _ = get_previous_model_run(date=date, domain="SNM", cfg=cfg)
+        prev_snm_rundate, _ = get_previous_model_run(date=date, domain="SNM", cfg=cfg, version=version)
 
         # Now that we are running daily, do not include comparison to the previous report
         difference = "N"
@@ -50,21 +53,20 @@ def sensor_survey_processing(date: int, domain: str, surveys_use: str, cfg: Conf
 
 
         merge_sort_sensors_surveys(
-            report_date=str(date), results_workspace=f"{cfg.snm_results_workspace}/{date}_results/",
+            report_date=str(date), results_workspace=f"{cfg.snm_results_workspace}/1_{version}/{date}_results/",
             surveys=surveys_use, difference=difference,
             watershed_shapefile=cfg.snm_watershed_shapefile, band_shapefile=cfg.snm_band_shapefile,
             case_field_wtrshd=cfg.case_field_watershed, case_field_band=cfg.case_field_band,
             projOut=arcpy.SpatialReference(cfg.proj_alb), projIn=arcpy.SpatialReference(cfg.proj_geo),
             domain="SNM", merge="N", domain_shapefile=cfg.snm_sensors_shp.format(date=date),
             prev_report_date=str(prev_snm_rundate),
-            prev_results_workspace=f"{cfg.snm_results_workspace}/{prev_snm_rundate}_results/")
+            prev_results_workspace=f"{cfg.snm_results_workspace}/1_{version}/{prev_snm_rundate}_results/")
 
     else:
         raise ValueError(f"Domain {domain} not recognized! Must be 'WW' or 'SNM'.")
 
 
 # TODO: refactor the following function pulled from SWE_Fusion_functions.py to work directly into pipeline
-"""
 def merge_sort_sensors_surveys(report_date, results_workspace, surveys, difference, watershed_shapefile, case_field_wtrshd,
                                band_shapefile, case_field_band, merge, projOut, projIn=None, domainList=None, domain= None, domain_shapefile=None,
                                prev_report_date=None, prev_results_workspace=None):
@@ -116,11 +118,13 @@ def merge_sort_sensors_surveys(report_date, results_workspace, surveys, differen
         snowPillow_proj = results_workspace + f"{report_date}_sensors_albn83.shp"
         IntersctLst = [snowPillow_proj, watershed_shapefile]
         IntersctLstBand = [snowPillow_proj, band_shapefile]
-        arcpy.Merge_management([results_workspace + f"{report_date}_sensors_{domainList[0]}.shp",
-                                results_workspace + f"{report_date}_sensors_{domainList[1]}.shp",
-                                results_workspace + f"{report_date}_sensors_{domainList[2]}.shp",
-                                results_workspace + f"{report_date}_sensors_{domainList[3]}.shp",
-                                results_workspace + f"{report_date}_sensors_{domainList[4]}.shp"], snowPillow_merge)
+        # arcpy.Merge_management([results_workspace + f"{report_date}_sensors_{domainList[0]}.shp",
+        #                         results_workspace + f"{report_date}_sensors_{domainList[1]}.shp",
+        #                         results_workspace + f"{report_date}_sensors_{domainList[2]}.shp",
+        #                         results_workspace + f"{report_date}_sensors_{domainList[3]}.shp",
+        #                         results_workspace + f"{report_date}_sensors_{domainList[4]}.shp"], snowPillow_merge)
+        arcpy.Merge_management([results_workspace + f"{report_date}_sensors_{domain}.shp" for domain in domainList],
+                               snowPillow_merge)
 
         # delete duplicates
         arcpy.DeleteIdentical_management(snowPillow_merge, "Site_ID")
@@ -236,5 +240,3 @@ def merge_sort_sensors_surveys(report_date, results_workspace, surveys, differen
         surveyWtshd_dbf = gpd.read_file(SnwSurvWtshdIntStat_save)
         surveyWtshd_dbf = pd.DataFrame(surveyWtshd_dbf)
         surveyWtshd_dbf.to_csv(SnwSurvWtshdIntStat_CSV, index=False)
-
-"""

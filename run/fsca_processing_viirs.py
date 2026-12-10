@@ -12,13 +12,13 @@ import numpy as np
 from datetime import datetime as dt
 from datetime import timedelta
 import rasterio
+from rasterio.merge import merge
 
-from SWE_Fusion_functions import merge, create_mean_layer
+from SWE_Fusion_functions import create_mean_layer
 from config import Config
 
 arcpy.env.overwriteOutput = True
 
-version = "first"
 tile_list = ['h08v04', 'h08v05', 'h09v04', 'h09v05', 'h10v04']
 netCDFs_og = "H:/WestUS_Data/Rittger_data/fsca_VIIRS/NRT_NetCDFs/"
 output_fscaWS = "H:/WestUS_Data/Rittger_data/fsca_VIIRS/NRT_FSCA_WW_N83/"
@@ -303,7 +303,7 @@ def fsca_processing_tif_viirs(start_date, end_date, version, netCDF_WS, tile_lis
 
 ########################################################################################################################
 
-def fsca_processing_viirs(date: int, cfg: Config):
+def fsca_processing_viirs(date: int, cfg: Config, version: str = "provisional"):
     # Set date range
     start_date = dt.strptime(str(date), "%Y%m%d")
     end_date = start_date
@@ -311,9 +311,14 @@ def fsca_processing_viirs(date: int, cfg: Config):
     # Generate list of dates
     date_list = pd.date_range(start_date, end_date, freq="D")
 
+    if version in ["fsca_updated", "final"]:
+        fsca_version = "final"
+    else:
+        fsca_version = "first"
+
     # Loop through tiles
     for tile in tile_list:
-        input_nc = f"{netCDFs_og}/netcdf/{tile}/{tile}_WY2027_{version}.nc"
+        input_nc = f"{netCDFs_og}/netcdf/{tile}/{tile}_WY2027_{fsca_version}.nc"
         # Open NetCDF once per tile
         with xr.open_dataset(input_nc) as ds:
             # Loop through dates
@@ -325,7 +330,7 @@ def fsca_processing_viirs(date: int, cfg: Config):
                 # Create output directory
                 output_folder = f"{netCDFs_og}/netcdf/{tile}/{date.year}"
                 os.makedirs(output_folder, exist_ok=True)
-                output_nc = f"{output_folder}/{tile}_WY2027_VIIRS_{date_str}_{version}.nc"
+                output_nc = f"{output_folder}/{tile}_WY2027_VIIRS_{date_str}_{fsca_version}.nc"
 
                 if os.path.exists(output_nc):
                     print(f"Output file {output_nc} already exists, skipping.")
@@ -343,7 +348,7 @@ def fsca_processing_viirs(date: int, cfg: Config):
 
                     print(f"Saved: {tile} - {date_str}")
 
-    fsca_processing_tif_viirs(start_date, end_date, version, netCDF_WS, tile_list, output_fscaWS, proj_in, snap_raster,
+    fsca_processing_tif_viirs(start_date, end_date, fsca_version, netCDF_WS, tile_list, output_fscaWS, proj_in, snap_raster,
                               extent, proj_out)
 
     calculate_dmfsca(
