@@ -234,7 +234,7 @@ def run_pipeline(args, cfg, date_str, version, logger) -> int:
 
         # Success
         if returncode == 0:
-            logger.info(f"Pipeline completed successfully for {date_str}.")
+            logger.info(f"Pipeline completed successfully for {date_str} {version}.")
             return 0
 
         # Failure
@@ -305,7 +305,7 @@ def main():
 
     # Set up logger
     logger = setup_logging(date_str, cfg, version)
-    logger.info(f"=== Starting SWE_Fusion pipeline for {date_str} ===")
+    logger.info(f"=== Starting SWE_Fusion pipeline for {date_str} {version} ===")
 
     exit_code = 1  # Assume failure unless run_pipeline says otherwise
     try:
