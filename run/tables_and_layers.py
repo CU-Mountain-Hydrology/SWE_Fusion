@@ -46,7 +46,7 @@ def ww_tables_and_layers(date: int, model_wCCR: str, model_woCCR: str, cfg: Conf
                       run_type="Normal", domains=cfg.domain_list)
 
 
-def snm_tables_and_layers(date: int, model_wCCR: str, model_woCCR: str, cfg: Config):
+def snm_tables_and_layers(date: int, model_wCCR: str, model_woCCR: str, cfg: Config, version: str = "provisional"):
     """
     TODO: docs
     TODO: print statements
@@ -58,7 +58,7 @@ def snm_tables_and_layers(date: int, model_wCCR: str, model_woCCR: str, cfg: Con
     mean_date = datetime.strptime(str(date), "%Y%m%d").strftime("%m%d")
 
     # Get previous report date
-    prev_rundate, prev_model_run_SNM = get_previous_model_run(date=date, domain="SNM", cfg=cfg)
+    prev_rundate, prev_model_run_SNM = get_previous_model_run(date=date, domain="SNM", cfg=cfg, version=version)
 
     # If the previous report date was from this water year, then difference="Y"
     # We are no longer doing differencing for daily runs
@@ -70,21 +70,21 @@ def snm_tables_and_layers(date: int, model_wCCR: str, model_woCCR: str, cfg: Con
     # Run tables and layers SNM wCCR
     if model_wCCR:
         tables_and_layers_SNM(
-            year=year, rundate=str(date), mean_date=mean_date, WW_model_run=model_wCCR, SNM_results_workspace=cfg.snm_results_workspace,
+            year=year, rundate=str(date), mean_date=mean_date, WW_model_run=model_wCCR, SNM_results_workspace=f"{cfg.snm_results_workspace}/1_{version}/",
             watershed_zones=cfg.snm_watershed_zones, band_zones=cfg.snm_band_zones, region_zones=cfg.snm_region_zones,
             case_field_wtrshd=cfg.case_field_watershed, case_field_band=cfg.case_field_band,
             watermask=cfg.water_mask, glacier_mask=cfg.glacier_mask, domain_mask=cfg.snm_domain_mask, run_type="Normal",
-            snap_raster=cfg.snm_snap_raster_albn83, WW_results_workspace=cfg.ww_results_workspace,
+            snap_raster=cfg.snm_snap_raster_albn83, WW_results_workspace=f"{cfg.ww_results_workspace}/1_{version}/",
             Difference=difference, prev_report_date=prev_rundate, prev_model_run=prev_model_run_SNM)
 
     # Run tables and layers SNM woCCR
     tables_and_layers_SNM(
         year=year, rundate=str(date), mean_date=mean_date, WW_model_run=model_woCCR,
-        SNM_results_workspace=cfg.snm_results_workspace,
+        SNM_results_workspace=f"{cfg.snm_results_workspace}/1_{version}/",
         watershed_zones=cfg.snm_watershed_zones, band_zones=cfg.snm_band_zones, region_zones=cfg.snm_region_zones,
         case_field_wtrshd=cfg.case_field_watershed, case_field_band=cfg.case_field_band,
         watermask=cfg.water_mask, glacier_mask=cfg.glacier_mask, domain_mask=cfg.snm_domain_mask, run_type="Normal",
-        snap_raster=cfg.snm_snap_raster_albn83, WW_results_workspace=cfg.ww_results_workspace,
+        snap_raster=cfg.snm_snap_raster_albn83, WW_results_workspace=f"{cfg.ww_results_workspace}/1_{version}/",
         Difference=difference, prev_report_date=prev_rundate, prev_model_run=prev_model_run_SNM)
 
 if __name__ == "__main__":

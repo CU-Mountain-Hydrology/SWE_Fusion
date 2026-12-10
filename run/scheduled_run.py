@@ -133,6 +133,11 @@ def parse_args() -> argparse.Namespace:
         help="Run date as YYYYMMDD. Defaults to yesterday.",
     )
     parser.add_argument(
+        "-v", "--version",
+        type=str,
+        help="Version of the model to run: 'provisional, 'fsca_updated', 'final'"
+    )
+    parser.add_argument(
         "-r", "--restart",
         action="store_true",
         help="Ignore any existing checkpoints and run from the start.",
@@ -148,7 +153,7 @@ def parse_args() -> argparse.Namespace:
     return args
 
 
-def run_once(date_str: str, logger: logging.Logger, cfg: Config, extra_args: list[str] | None = None):
+def run_once(date_str: str, version: str, logger: logging.Logger, extra_args: list[str] | None = None):
     """
     Runs main.py once as a module from PROJECT_ROOT. Returns (returncode, stderr_text).
     Uses subprocess rather than direct import so that this script continues running even if main hard crashes (eg. OOM)
@@ -157,7 +162,7 @@ def run_once(date_str: str, logger: logging.Logger, cfg: Config, extra_args: lis
     conda_bat = env_prefix.parent.parent / "condabin" / "conda.bat"
 
     cmd = [str(conda_bat), "run", "--no-capture-output", "-p", str(env_prefix),
-           "python", "-u", "-m", "run.main", "-d", date_str, *(extra_args or [])]
+           "python", "-u", "-m", "run.main", "-d", date_str, "-v", version, *(extra_args or [])]
     child_env = {**os.environ, "PYTHONUNBUFFERED": "1", "PYTHONUTF8": "1"}
     logger.info(f"Running: {' '.join(cmd)} (cwd={PROJECT_ROOT})")
 
@@ -198,7 +203,7 @@ def run_once(date_str: str, logger: logging.Logger, cfg: Config, extra_args: lis
 
     return proc.returncode, "\n".join(stderr_lines)
 
-def run_pipeline(args, cfg, date_str, logger) -> int:
+def run_pipeline(args, cfg, date_str, version, logger) -> int:
     """
     The git pull + retry loop. Returns 0 on success, 1 on failure (stuck).
     """
@@ -207,6 +212,9 @@ def run_pipeline(args, cfg, date_str, logger) -> int:
     # Pull latest code
     if not git_pull(logger):
         return 1
+
+    if not version in ["provisional","fsca_updated","final"]:
+        raise ValueError(f"Invalid version: {version}. Options: 'provisional', 'fsca_updated', 'final'")
 
     cp_path = checkpoint_file(date_int, cfg)
     logger.info(f"Checkpoint file expected at: {cp_path}")
@@ -222,7 +230,7 @@ def run_pipeline(args, cfg, date_str, logger) -> int:
         extra = ["-r"] if (args.restart and attempt == 0) else []
 
         # Run the pipeline once
-        returncode, stderr_text = run_once(date_str, logger, cfg, extra)
+        returncode, stderr_text = run_once(date_str=date_str, version=version, logger=logger, extra_args=extra)
 
         # Success
         if returncode == 0:
@@ -289,13 +297,16 @@ def main():
         date_str = (dt.now() - timedelta(days=1)).strftime("%Y%m%d")
     date_int = int(date_str)
 
+    if not args.version:
+        version = "provisional"
+
     # Set up logger
     logger = setup_logging(date_str, cfg)
     logger.info(f"=== Starting SWE_Fusion pipeline for {date_str} ===")
 
     exit_code = 1  # Assume failure unless run_pipeline says otherwise
     try:
-        exit_code = run_pipeline(args, cfg, date_str, logger)
+        exit_code = run_pipeline(args, cfg, date_str, version, logger)
     except Exception:
         # Anything unexpected in the wrapper itself still gets logged so parse_log can see it
         logger.exception("Unhandled exception in scheduled_run")

@@ -56,6 +56,18 @@ def run_model(date: int, prompt_user: bool=False, reset_checkpoints: bool=False,
     # Set up configuration object containing parameters from the .env
     cfg = Config()
 
+    # Get model version
+    version_dir = None
+    match version:
+        case "provisional":
+            version_dir = cfg.provisional_dir
+        case "fsca_updated":
+            version_dir = cfg.fsca_updated_dir
+        case "final":
+            version_dir = cfg.final_dir
+        case _:
+            raise ValueError(f"Invalid version '{version}'. Valid options are 'provisional','fsca_updated','final'.")
+
     # Set ArcPy environment variables
     arcpy.env.overwriteOutput = True # Overwrite existing outputs instead of throwing ERROR 000725
 
@@ -120,7 +132,7 @@ def run_model(date: int, prompt_user: bool=False, reset_checkpoints: bool=False,
         # MODIS Terra has been decommissioned so we are switching to the VIIRS fSCA products moving forward
         step("fsca_processing_viirs", "Processing VIIRS fSCA",
              fsca_processing_viirs,
-             date=date
+             date=date, version=version
         )
         clear_arcpy_locks()
 
@@ -149,7 +161,7 @@ def run_model(date: int, prompt_user: bool=False, reset_checkpoints: bool=False,
         arcpy.env.parallelProcessingFactor = "0"
 
         # Create results and report directories
-        step("make_directories", "Making results and report directories", make_directories, date, cfg, report_dirs=False)
+        step("make_directories", "Making results and report directories", make_directories, date, cfg, report_dirs=False, version=version)
 
         # Download surveys on the first of the month
         # TODO: syrveys may come in throughout the week, only do this for first table of the month
@@ -169,7 +181,7 @@ def run_model(date: int, prompt_user: bool=False, reset_checkpoints: bool=False,
             geopackage_to_shapefile,
             report_date=str(date), pillow_date=pillow_date, model_run=model_woCCR,
             user=cfg.rmodel_username, domainList=cfg.domain_list, model_workspace=cfg.regress_path,
-            results_workspace=f"{cfg.ww_results_workspace}/{date}_results/",
+            results_workspace=f"{cfg.ww_results_workspace}/{version_dir}/{date}_results/",
         )
         clear_arcpy_locks()
 
@@ -177,7 +189,7 @@ def run_model(date: int, prompt_user: bool=False, reset_checkpoints: bool=False,
         step(
             "sensor_survey_processing_WW", "Processing sensors and surveys for WW",
             sensor_survey_processing,
-            date=date, domain="WW", surveys_use=surveys_use, cfg=cfg,
+            date=date, domain="WW", surveys_use=surveys_use, cfg=cfg, version=version
         )
         clear_arcpy_locks()
 
@@ -185,7 +197,7 @@ def run_model(date: int, prompt_user: bool=False, reset_checkpoints: bool=False,
         step(
             "snodas_processing_WW", "Processing SNODAS for WW",
             snodas_processing,
-            date=date, domain="WW", model_woCCR=model_woCCR, cfg=cfg,
+            date=date, domain="WW", model_woCCR=model_woCCR, cfg=cfg, version=version,
         )
         clear_arcpy_locks()
 
@@ -203,7 +215,7 @@ def run_model(date: int, prompt_user: bool=False, reset_checkpoints: bool=False,
             step(
                 "get_zero_sensors_all", "Getting zero CCR sensors for all domains",
                 get_zero_sensors,
-                date=date, domains=cfg.domain_list, model_wCCR=model_wCCR, cfg=cfg,
+                date=date, domains=cfg.domain_list, model_wCCR=model_wCCR, cfg=cfg, version=version
             )
             clear_arcpy_locks()
 
@@ -212,7 +224,7 @@ def run_model(date: int, prompt_user: bool=False, reset_checkpoints: bool=False,
             step(
                 "sensor_survey_processing_SNM", "Processing sensors and surveys for SNM",
                 sensor_survey_processing,
-                date=date, domain="SNM", surveys_use=surveys_use, cfg=cfg,
+                date=date, domain="SNM", surveys_use=surveys_use, cfg=cfg, version=version,
             )
             clear_arcpy_locks()
 
@@ -220,7 +232,7 @@ def run_model(date: int, prompt_user: bool=False, reset_checkpoints: bool=False,
             step(
                 "snodas_processing_SNM", "Processing SNODAS for SNM",
                 snodas_processing,
-                date=date, domain="SNM", model_woCCR=model_woCCR, cfg=cfg,
+                date=date, domain="SNM", model_woCCR=model_woCCR, cfg=cfg, version=version,
             )
             clear_arcpy_locks()
 
@@ -228,7 +240,7 @@ def run_model(date: int, prompt_user: bool=False, reset_checkpoints: bool=False,
             step(
                 "snm_tables_and_layers", "Running tables and layers code for SNM",
                 snm_tables_and_layers,
-                date, model_woCCR, model_woCCR, cfg
+                date, model_woCCR, model_woCCR, cfg, version=version
             )
             clear_arcpy_locks()
 
@@ -237,7 +249,7 @@ def run_model(date: int, prompt_user: bool=False, reset_checkpoints: bool=False,
                 step(
                     "get_zero_sensors_SNM", "Getting zero CCR sensors for SNM",
                     get_zero_sensors,
-                    date=date, domains=["SNM"], model_wCCR=model_wCCR, cfg=cfg,
+                    date=date, domains=["SNM"], model_wCCR=model_wCCR, cfg=cfg, version=version
                 )
                 clear_arcpy_locks()
 
@@ -245,35 +257,35 @@ def run_model(date: int, prompt_user: bool=False, reset_checkpoints: bool=False,
         step(
             "fsca_observation", "Analyze the average days since fSCA has seen the ground",
             fsca_obs_viirs,
-            date=date
+            date=date, version=version
         )
 
         # Create provisional tables for both SNM and WW
         step(
             "provisional_tables", "Create provisional tables for WW and SNM",
             create_provisional_tables,
-            date=date
+            date=date, cfg=cfg, version=version, model_run=model_woCCR
         )
 
         # Upload tables to GitHub
         step(
-            "upload_tables", "Upload provisional tables to GitHub",
+            "upload_tables", "Upload tables to GitHub",
             upload_tables,
-            date=date, cfg=cfg, provisional=True
+            date=date, cfg=cfg, version=version
         )
 
         # Upload SWE rasters to AWS S3
         step(
             "upload_rasters", "Upload SWE rasters to AWS S3 bucket",
             upload_swe_raster,
-            date=date, cfg=cfg, provisional=True
+            date=date, cfg=cfg, version=version
         )
 
         # Mark UseThis and UseAvg directories
         # step(
         #     "mark_usethis_useavg", "Tagging directories with UseThis and UseAvg",
         #     mark_usethis_useavg,
-        #     date=date, cfg=cfg,
+        #     date=date, cfg=cfg, version=version
         # )
 
         ######### Vetting Starts Now #######
@@ -314,6 +326,7 @@ if __name__ == "__main__":
                         help="Prompt the user before overwriting or automatically selecting files")
     parser.add_argument("-r", "--reset_checkpoints", action="store_true",
                         help="Ignore any existing checkpoint for this date and rerun every step from the start")
+    parser.add_argument("-v", "--version", type=str, help="Version to run: 'provisional, 'fsca_updated', 'final'")
 
     args = parser.parse_args()
 
@@ -329,4 +342,4 @@ if __name__ == "__main__":
         date_d = dt.today() - timedelta(days=1)
 
     # Run Model
-    run_model(args.date, args.prompt_user, args.reset_checkpoints)
+    run_model(date=args.date, prompt_user=args.prompt_user, reset_checkpoints=args.reset_checkpoints, version=args.version)

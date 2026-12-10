@@ -13,7 +13,7 @@ import time
 # start_date = datetime(2026, 12, 3)
 # end_date = datetime(2026, 12, 3)
 year = "2026"
-fsca_version = "first"
+# fsca_version = "first"
 ##############
 netCDF_WS = "H:/WestUS_Data/Rittger_data/fsca_VIIRS/NRT_NetCDFs/netcdf/"
 tile_list = ['h08v04', 'h08v05', 'h09v04', 'h09v05', 'h10v04']
@@ -38,14 +38,13 @@ SNM_band_zones = "M:/SWE/WestWide/data/hydro/SNM/dwr_band_basins_geoSort_albn83_
 SNM_watershed_zones = "M:/SWE/WestWide/data/hydro/SNM/dwr_basins_geoSort_albn83.tif"
 case_field_wtrshd = "SrtName"
 case_field_band = "SrtNmeBand"
-model_version = "provisional"
 
 #####
 out_DSO_tif = f"{output_fscaWS}/{year}/DOS_outTifs/"
 
 
 ## function
-def fsca_observation_analysis(start_date, end_date, netCDF_WS, tile_list, output_fscaWS, proj_in, snap_raster, extent, proj_out):
+def fsca_observation_analysis(start_date, end_date, netCDF_WS, tile_list, output_fscaWS, proj_in, snap_raster, extent, proj_out, model_version):
     """
         This code requires the user to download the NetCDF tiles from SnowToday and place them in the correct folder.
         TKTK This code should add a prompt that if the files are not in the correct folder, it will add a prompt. Ask Eric
@@ -297,10 +296,16 @@ def fsca_observation_analysis_viirs(start_date, end_date, fsca_version, model_ve
             # Move to next day
             start_date += timedelta(days=1)
 
-def fsca_obs_viirs(date: int):
+def fsca_obs_viirs(date: int, version: str = "provisional"):
     start_date = dt.strptime(str(date), "%Y%m%d")
     end_date = start_date
     print('Processing fSCA Data days since observation...')
-    fsca_observation_analysis_viirs(start_date=start_date, end_date=end_date, fsca_version=fsca_version, model_version=model_version, netCDF_WS=netCDF_WS, tile_list=tile_list,
+
+    if version in ["fsca_updated", "final"]:
+        fsca_version = "final"
+    else:
+        fsca_version = "first"
+
+    fsca_observation_analysis_viirs(start_date=start_date, end_date=end_date, fsca_version=fsca_version, model_version=version, netCDF_WS=netCDF_WS, tile_list=tile_list,
                         output_fscaWS=output_fscaWS, proj_in=projSINU, snap_raster=snap_raster, extent=extent, proj_out=projGEO)
 
