@@ -243,10 +243,6 @@ def fsca_processing_tif_viirs(start_date, end_date, version, netCDF_WS, tile_lis
         # Convert NetCDF to GeoTIFF
         for netCDF, geotif in zip(netCDF_list, outTIF_list):
             print(f"Processing {netCDF}")
-            if not os.path.exists(netCDF):
-                print("    File not found. Downloading...")
-                first = (version == "first")
-                download_fsca_viirs(water_year, cfg, first)
             layer_name = f"{geotif[:-4]}_layer"
             arcpy.MakeNetCDFRasterLayer_md(netCDF, "fsca", "x", "y", layer_name, "", "", "BY_VALUE", "CENTER")
             arcpy.CopyRaster_management(layer_name, geotif, pixel_type="32_BIT_FLOAT", format="TIFF")
@@ -388,21 +384,25 @@ if __name__ == "__main__":
     cfg = Config()
     start_date = dt(2026, 10, 1)
     end_date = dt(2026, 10, 1)
-    fsca_version="final"
+    # fsca_version="final"
 
     print("Processing fSCA...")
-    fsca_processing_tif_viirs(start_date, end_date, fsca_version, netCDF_WS, tile_list, output_fscaWS, proj_in, snap_raster,
-                              extent, proj_out, cfg)
+    from datetime import timedelta
+    date = start_date
+    while date <= end_date:
+        fsca_processing_viirs(date=int(date.strftime("%Y%m%d")), cfg=cfg, version="fsca_updated")
+    # fsca_processing_tif_viirs(start_date, end_date, fsca_version, netCDF_WS, tile_list, output_fscaWS, proj_in, snap_raster,
+    #                           extent, proj_out, cfg)
 
-    print("Calculating DMFSCA...")
-    calculate_dmfsca(
-        fSCA_folder="H:/WestUS_Data/Rittger_data/fsca_VIIRS/NRT_FSCA_WW_N83/",
-        DMFSCA_folder="H:/WestUS_Data/Rittger_data/fsca_VIIRS/NRT_DMFSCA_WW_N83",
-        fsca_version=fsca_version,
-        wateryear_start=dt(2026, 10, 1),
-        process_start_date=start_date,
-        process_end_date=end_date
-    )
+    # print("Calculating DMFSCA...")
+    # calculate_dmfsca(
+    #     fSCA_folder="H:/WestUS_Data/Rittger_data/fsca_VIIRS/NRT_FSCA_WW_N83/",
+    #     DMFSCA_folder="H:/WestUS_Data/Rittger_data/fsca_VIIRS/NRT_DMFSCA_WW_N83",
+    #     fsca_version=fsca_version,
+    #     wateryear_start=dt(2026, 10, 1),
+    #     process_start_date=start_date,
+    #     process_end_date=end_date
+    # )
 
     # Create mean layer
     # print(f"Creating mean layer for {end_date.strftime('%Y%m%d')}...", end="")
