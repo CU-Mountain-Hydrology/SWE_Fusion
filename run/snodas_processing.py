@@ -3,11 +3,16 @@
 
 import arcpy
 import os
+import gzip
+import shutil
+from arcpy.sa import SetNull, Raster, ExtractByMask, Con, ZonalStatisticsAsTable
+import pandas as pd
+import geopandas as gpd
 
 from config import Config
 from run.utils import make_directories
 from download.download_snodas import download_snodas
-from SWE_Fusion_functions import SNODAS_Processing
+from SWE_Fusion_functions import clear_arcpy_locks
 
 def snodas_processing(date: int, domain: str, model_woCCR: str, cfg: Config, version: str = "provisional"):
     """
@@ -71,7 +76,6 @@ if __name__ == "__main__":
      snodas_processing(20260630, "WW", "RT_CanAdj_rcn_woCCR_nofscamskSens_noMdlFsca", config)
 
 # TODO: refactor the copied-over function below for improved error handling, performance, and integration with Config class
-"""
 def SNODAS_Processing(report_date, domain, RunName, NOHRSC_workspace, results_workspace,
                          projin, projout, Cellsize, snapRaster, watermask, glacierMask, band_zones, watershed_zones, unzip_SNODAS,
                       dwr_mask=None):
@@ -186,6 +190,7 @@ def SNODAS_Processing(report_date, domain, RunName, NOHRSC_workspace, results_wo
 
     print("Creating SWE in meters ...")
     clear_arcpy_locks()
+    arcpy.env.overwriteOutput = True
     ## Divide by 1000 to get value in meters not mm
     SWEm = Raster(FloatSNODAS) / 1000
     SWEm.save(MeterSNODAS)
@@ -279,4 +284,3 @@ def SNODAS_Processing(report_date, domain, RunName, NOHRSC_workspace, results_wo
     snodas_band_df.to_csv(SWEbandtableCSV, index=False)
 
     arcpy.env.workspace = None
-"""

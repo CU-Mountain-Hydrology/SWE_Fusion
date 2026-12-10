@@ -205,7 +205,7 @@ def run_model(date: int, prompt_user: bool=False, reset_checkpoints: bool=False,
         step(
             "ww_tables_and_layers", "Running tables and layers code for WW",
             ww_tables_and_layers,
-            date, model_wCCR, model_woCCR, cfg
+            date, model_wCCR, model_woCCR, cfg, version=version
         )
         clear_arcpy_locks()
 

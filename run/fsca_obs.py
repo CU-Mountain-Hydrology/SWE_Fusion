@@ -7,7 +7,7 @@ from arcpy.sa import *
 from datetime import datetime as dt
 from datetime import timedelta
 import rasterio
-from SWE_Fusion_functions import merge
+from rasterio.merge import merge
 import time
 
 # start_date = datetime(2026, 12, 3)

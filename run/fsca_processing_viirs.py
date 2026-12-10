@@ -12,8 +12,7 @@ import numpy as np
 from datetime import datetime as dt
 from datetime import timedelta
 import rasterio
-
-from SWE_Fusion_functions import merge
+from rasterio.merge import merge
 
 arcpy.env.overwriteOutput = True
 
