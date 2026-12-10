@@ -391,6 +391,7 @@ if __name__ == "__main__":
     date = start_date
     while date <= end_date:
         fsca_processing_viirs(date=int(date.strftime("%Y%m%d")), cfg=cfg, version="fsca_updated")
+        date += timedelta(days=1)
     # fsca_processing_tif_viirs(start_date, end_date, fsca_version, netCDF_WS, tile_list, output_fscaWS, proj_in, snap_raster,
     #                           extent, proj_out, cfg)
 
