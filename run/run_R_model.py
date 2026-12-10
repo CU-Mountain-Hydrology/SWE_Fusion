@@ -235,7 +235,7 @@ def run_R_model(date: int, isCCR: bool, cfg: Config, version: str) -> tuple[int,
     model_config = RModelConfig(oldestDate=oldest_date, runDate=str(date), isCCR=isCCR, cfg=cfg, first=first)
 
     # Save JSON with all configs for this run
-    os.makedirs(f"{cfg.rmodel_config_log_dir}/WY{water_year}/{date}", exist_ok=True)
+    os.makedirs(f"{cfg.rmodel_config_log_dir}/WY{water_year}/{date}/{version}", exist_ok=True)
     config_path = f"{cfg.rmodel_config_log_dir}/WY{water_year}/{date}/{version}/{model_config.RUNNAME}.json"
     with open(config_path, "w") as f:
         json.dump(asdict(model_config), f, indent=4)
