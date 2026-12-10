@@ -106,9 +106,13 @@ def run_model(date: int, prompt_user: bool=False, reset_checkpoints: bool=False,
         #     else: cfg.fsca_download_method = "ssh"
         #     print(f"Reattempting fSCA download using other method: {cfg.fsca_download_method}")
         #     _ = step("download_fsca", "Downloading fSCA data", download_fsca, date, cfg, prompt_user=prompt_user)
+        if version in ["fsca_updated", "final"]:
+            first = False
+        else:
+            first = True
         step("download_fsca_viirs", "Download VIIRS fSCA netcdfs",
              download_fsca_viirs,
-             water_year=get_water_year(date), cfg=cfg, first=True
+             water_year=get_water_year(date), cfg=cfg, first=first
         )
 
         # Download SNODAS data
