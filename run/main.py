@@ -56,17 +56,9 @@ def run_model(date: int, prompt_user: bool=False, reset_checkpoints: bool=False,
     # Set up configuration object containing parameters from the .env
     cfg = Config()
 
-    # Get model version
-    version_dir = None
-    match version:
-        case "provisional":
-            version_dir = cfg.provisional_dir
-        case "fsca_updated":
-            version_dir = cfg.fsca_updated_dir
-        case "final":
-            version_dir = cfg.final_dir
-        case _:
-            raise ValueError(f"Invalid version '{version}'. Valid options are 'provisional','fsca_updated','final'.")
+    # Check model version
+    if version not in ["provisional", "fsca_updated", "final"]:
+        raise ValueError(f"Invalid version '{version}'. Valid options are 'provisional','fsca_updated','final'.")
 
     # Set ArcPy environment variables
     arcpy.env.overwriteOutput = True # Overwrite existing outputs instead of throwing ERROR 000725
@@ -181,7 +173,7 @@ def run_model(date: int, prompt_user: bool=False, reset_checkpoints: bool=False,
             geopackage_to_shapefile,
             report_date=str(date), pillow_date=pillow_date, model_run=model_woCCR,
             user=cfg.rmodel_username, domainList=cfg.domain_list, model_workspace=cfg.regress_path,
-            results_workspace=f"{cfg.ww_results_workspace}/{version_dir}/{date}_results/",
+            results_workspace=f"{cfg.ww_results_workspace}/1_{version}/{date}_results/",
         )
         clear_arcpy_locks()
 
