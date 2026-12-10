@@ -15,6 +15,8 @@ import rasterio
 from rasterio.merge import merge
 
 from SWE_Fusion_functions import create_mean_layer
+from download.download_fsca import download_fsca_viirs
+from run.utils import get_water_year
 from config import Config
 
 arcpy.env.overwriteOutput = True
@@ -32,7 +34,7 @@ proj_out = arcpy.SpatialReference(4269)
 def calculate_dmfsca(
         fSCA_folder,
         DMFSCA_folder,
-        version,
+        fsca_version,
         wateryear_start,
         process_start_date,
         process_end_date
@@ -67,7 +69,7 @@ def calculate_dmfsca(
         print(f"canning input: {year_folder}")
         raster_files = sorted([
             f for f in os.listdir(year_folder)
-            if f.endswith(f"_{version}.tif")
+            if f.endswith(f"_{fsca_version}.tif")
         ])
 
         for f in raster_files:
@@ -111,7 +113,7 @@ def calculate_dmfsca(
             print(f"Output folder: {current_output_folder}")
 
         current_str = current_date.strftime('%Y%m%d')
-        output_file = os.path.join(current_output_folder, f"dmfsca_{current_str}_{version}.tif")
+        output_file = os.path.join(current_output_folder, f"dmfsca_{current_str}_{fsca_version}.tif")
 
         # Skip if exists
         if os.path.exists(output_file):
@@ -142,7 +144,7 @@ def calculate_dmfsca(
 
         # Yesterday's dmfsca might be in DIFFERENT YEAR FOLDER!
         yesterday_output_folder = os.path.join(DMFSCA_folder, str(yesterday_year))
-        yesterday_dmfsca = os.path.join(yesterday_output_folder, f"dmfsca_{yesterday_str}_{version}.tif")
+        yesterday_dmfsca = os.path.join(yesterday_output_folder, f"dmfsca_{yesterday_str}_{fsca_version}.tif")
 
         if not os.path.exists(yesterday_dmfsca):
             print(f"Skipping {current_str} (missing {yesterday_str})")
@@ -185,7 +187,7 @@ def calculate_dmfsca(
 
     print(f"COMPLETE: Created {files_created} DMFSCA files")
 
-def fsca_processing_tif_viirs(start_date, end_date, version, netCDF_WS, tile_list, output_fscaWS, proj_in, snap_raster, extent, proj_out):
+def fsca_processing_tif_viirs(start_date, end_date, version, netCDF_WS, tile_list, output_fscaWS, proj_in, snap_raster, extent, proj_out, cfg: Config):
     """
         This code requires the user to download the NetCDF tiles from SnowToday and place them in the correct folder.
         TKTK This code should add a prompt that if the files are not in the correct folder, it will add a prompt. Ask Eric
@@ -230,8 +232,9 @@ def fsca_processing_tif_viirs(start_date, end_date, version, netCDF_WS, tile_lis
         os.makedirs(out_projected, exist_ok=True)
 
         # NetCDF and output paths
+        water_year = get_water_year(yyyymmddd)
         netCDF_list = [os.path.join(netCDF_WS, tile, str(current_year),
-                                    f"{tile}_WY2027_VIIRS_{yyyymmddd_str}_{version}.nc")
+                                    f"{tile}_WY{water_year}_VIIRS_{yyyymmddd_str}_{version}.nc")
                        for tile in tile_list]
 
         outTIF_list = [os.path.join(out_intermediary, f"{tile}_VIIRS_{yyyymmddd_str}_V1_{version}.tif")
@@ -240,6 +243,10 @@ def fsca_processing_tif_viirs(start_date, end_date, version, netCDF_WS, tile_lis
         # Convert NetCDF to GeoTIFF
         for netCDF, geotif in zip(netCDF_list, outTIF_list):
             print(f"Processing {netCDF}")
+            if not os.path.exists(netCDF):
+                print("    File not found. Downloading...")
+                first = (version == "first")
+                download_fsca_viirs(water_year, cfg, first)
             layer_name = f"{geotif[:-4]}_layer"
             arcpy.MakeNetCDFRasterLayer_md(netCDF, "fsca", "x", "y", layer_name, "", "", "BY_VALUE", "CENTER")
             arcpy.CopyRaster_management(layer_name, geotif, pixel_type="32_BIT_FLOAT", format="TIFF")
@@ -348,13 +355,15 @@ def fsca_processing_viirs(date: int, cfg: Config, version: str = "provisional"):
 
                     print(f"Saved: {tile} - {date_str}")
 
+    print("Processing fSCA...")
     fsca_processing_tif_viirs(start_date, end_date, fsca_version, netCDF_WS, tile_list, output_fscaWS, proj_in, snap_raster,
-                              extent, proj_out)
+                              extent, proj_out, cfg)
 
+    print("Creating DMFSCA...")
     calculate_dmfsca(
         fSCA_folder="H:/WestUS_Data/Rittger_data/fsca_VIIRS/NRT_FSCA_WW_N83/",
         DMFSCA_folder="H:/WestUS_Data/Rittger_data/fsca_VIIRS/NRT_DMFSCA_WW_N83",
-        version=version,
+        fsca_version=fsca_version,
         wateryear_start=dt(2026, 10, 1),
         process_start_date=start_date,
         process_end_date=end_date
@@ -377,22 +386,23 @@ def fsca_processing_viirs(date: int, cfg: Config, version: str = "provisional"):
 
 if __name__ == "__main__":
     cfg = Config()
-    start_date = dt(2026, 12, 7)
-    end_date = start_date
+    start_date = dt(2026, 10, 1)
+    end_date = dt(2026, 10, 1)
+    fsca_version="final"
 
-    # print("Processing fSCA...")
-    # fsca_processing_tif_viirs(start_date, end_date, version, netCDF_WS, tile_list, output_fscaWS, proj_in, snap_raster,
-    #                           extent, proj_out)
+    print("Processing fSCA...")
+    fsca_processing_tif_viirs(start_date, end_date, fsca_version, netCDF_WS, tile_list, output_fscaWS, proj_in, snap_raster,
+                              extent, proj_out, cfg)
 
-    # print("Calculating DMFSCA...")
-    # calculate_dmfsca(
-    #     fSCA_folder="H:/WestUS_Data/Rittger_data/fsca_VIIRS/NRT_FSCA_WW_N83/",
-    #     DMFSCA_folder="H:/WestUS_Data/Rittger_data/fsca_VIIRS/NRT_DMFSCA_WW_N83",
-    #     version=version,
-    #     wateryear_start=dt(2026, 10, 1),
-    #     process_start_date=start_date,
-    #     process_end_date=end_date
-    # )
+    print("Calculating DMFSCA...")
+    calculate_dmfsca(
+        fSCA_folder="H:/WestUS_Data/Rittger_data/fsca_VIIRS/NRT_FSCA_WW_N83/",
+        DMFSCA_folder="H:/WestUS_Data/Rittger_data/fsca_VIIRS/NRT_DMFSCA_WW_N83",
+        fsca_version=fsca_version,
+        wateryear_start=dt(2026, 10, 1),
+        process_start_date=start_date,
+        process_end_date=end_date
+    )
 
     # Create mean layer
     # print(f"Creating mean layer for {end_date.strftime('%Y%m%d')}...", end="")
