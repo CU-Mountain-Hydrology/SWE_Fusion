@@ -162,7 +162,7 @@ def upload_swe_raster(date: int, cfg: Config, version: str = "provisional"):
     print(f"Uploaded WW SWE raster to AWS: {uri}")
 
     # Update domain list
-    apply_domain_log(date, cfg)
+    apply_domain_log(date, cfg, version)
 
     if "SNM" in cfg.domain_list:
         # Upload SNM raster

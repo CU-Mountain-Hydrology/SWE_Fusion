@@ -33,7 +33,7 @@ def _notify(notify: bool, cfg: Config, severity: str, title: str, message: str =
             print(code)
 
 
-def _pipeline_stuck(date, log_file, notify, cfg):
+def _pipeline_stuck(date, log_file, notify, cfg, version_title):
     low, med, high = [], [], []
     with open(log_file, "r", encoding="utf-8", errors="replace") as f:
         lines = f.read().splitlines()
@@ -55,14 +55,14 @@ def _pipeline_stuck(date, log_file, notify, cfg):
 
         _notify(notify, cfg,
                 severity="high",
-                title=f"{date} Model Stuck",
+                title=f"{date} {version_title} Model Stuck",
                 message=line,
                 code=code)
         high += [("Model Stuck", line, code)]
     return low, med, high
 
 
-def parse_log(date: int, cfg: Config, notify: bool = True):
+def parse_log(date: int, cfg: Config, version: str, notify: bool = True):
     """
     Main function to run all the parsing and send notifications
 
@@ -73,9 +73,20 @@ def parse_log(date: int, cfg: Config, notify: bool = True):
     """
     date_f = f"{str(date)[:4]}-{str(date)[4:6]}-{str(date)[6:]}"
 
+    version_title = ""
+    match version:
+        case "provisional":
+            version_title = "Provisional"
+        case "fsca_updated":
+            version_title = "fSCA+"
+        case "final":
+            version_title = "Final"
+        case _:
+            raise ValueError(f"Invalid version: {version}.")
+
     # Open output log
     log_dir = cfg.model_run_log_dir.format(water_year=get_water_year(date))
-    logs = glob.glob(os.path.join(log_dir, f"run_{date}*"))
+    logs = glob.glob(os.path.join(log_dir, f"run_{date}_{version}*"))
     if len(logs) == 0:
         print(f"No log files found for {date}. Cannot parse for errors.")
         return
@@ -93,7 +104,7 @@ def parse_log(date: int, cfg: Config, notify: bool = True):
     high = []
 
     # Check if the pipeline is stuck
-    l, m, h = _pipeline_stuck(date_f, log_file, notify=notify, cfg=cfg)
+    l, m, h = _pipeline_stuck(date_f, log_file, notify=notify, cfg=cfg, version_title=version_title)
     low += l
     med += m
     high += h
@@ -106,8 +117,9 @@ def parse_log(date: int, cfg: Config, notify: bool = True):
     if not low and not med and not high:
         print("Run succeeded without warnings or issues.")
         if notify:
-            send_teams_alert(cfg, severity="ok", title=f"{date_f} Run Succeeded", message="No warnings or issues detected.")
+            # TODO: call _notify instead
+            send_teams_alert(cfg, severity="ok", title=f"{date_f} {version_title} Run Succeeded", message="No warnings or issues detected.")
 
 if __name__ == "__main__":
     config = Config()
-    parse_log(20261115, config, notify=False)
+    parse_log(20261115, config, version="provisional", notify=False)

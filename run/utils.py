@@ -174,7 +174,7 @@ def get_previous_model_run(date: int, domain: str, cfg: Config, version: str = "
 
     # Access config logs to get model run name for that date
     water_year = get_water_year(previous_run_date)
-    config_dir = f"{cfg.rmodel_config_log_dir}/WY{water_year}/{previous_run_date}"
+    config_dir = f"{cfg.rmodel_config_log_dir}/WY{water_year}/{previous_run_date}/{version}"
     if not os.path.exists(config_dir):
         print(f"No config logs found for previous run! {config_dir}")
         # TODO: documentation on how to create a JSON config for the previous model run
@@ -231,5 +231,5 @@ def get_usethis_dir(parent_dir: str):
 if __name__ == "__main__":
     # Quick dev tests
     config = Config()
-    prev_date, prev_run = get_previous_model_run(20260516, "WW", config)
+    prev_date, prev_run = get_previous_model_run(20260516, "WW", config, "provisional")
     print(prev_date, prev_run)

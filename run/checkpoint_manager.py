@@ -16,10 +16,10 @@ class CheckpointManager:
     TODO: pickle local variables instead of serializing them into the JSON
     """
 
-    def __init__(self, date: int, checkpoint_dir: Path):
+    def __init__(self, date: int, checkpoint_dir: Path, version: str):
         self.checkpoint_dir = Path(checkpoint_dir)
         self.checkpoint_dir.mkdir(parents=True, exist_ok=True)
-        self.checkpoint_file = self.checkpoint_dir / f"checkpoint_{date}.json"
+        self.checkpoint_file = self.checkpoint_dir / f"checkpoint_{date}_{version}.json"
         self.state = self._load()
 
     def _load(self) -> dict:

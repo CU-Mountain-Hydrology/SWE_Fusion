@@ -65,7 +65,7 @@ def run_model(date: int, prompt_user: bool=False, reset_checkpoints: bool=False,
 
     # Create checkpoint manager that saves the current state and variables to a JSON
     checkpoint_dir = cfg.checkpoint_path.format(water_year=get_water_year(date))
-    ckpt = CheckpointManager(date, checkpoint_dir)
+    ckpt = CheckpointManager(date, checkpoint_dir, version)
     if reset_checkpoints:
         ckpt.reset()
 
@@ -137,16 +137,17 @@ def run_model(date: int, prompt_user: bool=False, reset_checkpoints: bool=False,
 
         # Run model with CCR
         # For WY2027 we are no longer running with CoCoRaHs sensors, at least not automatically
-        # _, model_wCCR = step("run_R_model_wCCR", "Running R model with CCR", run_R_model, date=date, isCCR=True, cfg=cfg)
+        # _, model_wCCR = step("run_R_model_wCCR", "Running R model with CCR", run_R_model, date=date, isCCR=True, cfg=cfg, version=version)
         model_wCCR = None
         # clear_arcpy_locks()
 
         # Run model without CCR
-        _, model_woCCR = step("run_R_model_woCCR", "Running R model without CCR", run_R_model, date=date, isCCR=False, cfg=cfg, first=True)
+        print("Running R model without CoCoRaHs...")
+        _, model_woCCR = step("run_R_model_woCCR", "Running R model without CCR", run_R_model, date=date, isCCR=False, cfg=cfg, version=version)
         clear_arcpy_locks()
 
         # Update domain list. Not checkpointed so it happens every run.
-        apply_domain_log(date, cfg)
+        apply_domain_log(date, cfg, version)
 
         # Disable arcpy parallel processing for SWE Fusion steps
         # TODO: learn why this caused crash and hopefully fix issue so it can run faster

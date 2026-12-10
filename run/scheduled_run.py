@@ -31,7 +31,7 @@ from config import Config
 from run.utils import get_water_year
 from vetting.parse_log import parse_log
 
-def unique_log_path(log_dir: Path, date_str: str) -> Path:
+def unique_log_path(log_dir: Path, date_str: str, version: str) -> Path:
     """
     Returns log_dir/run_{date_str}.log if it doesn't exist yet, otherwise run_{date_str}_2.log, _3.log, etc.
     TODO: docs
@@ -40,12 +40,12 @@ def unique_log_path(log_dir: Path, date_str: str) -> Path:
     if not base.exists():
         return base
     n = 2
-    while (candidate := log_dir / f"run_{date_str}_{n}.log").exists():
+    while (candidate := log_dir / f"run_{date_str}_{version}_{n}.log").exists():
         n += 1
     return candidate
 
 
-def setup_logging(date_str: str, cfg: Config) -> logging.Logger:
+def setup_logging(date_str: str, cfg: Config, version: str) -> logging.Logger:
     """
     TODO: docs
     """
@@ -56,7 +56,7 @@ def setup_logging(date_str: str, cfg: Config) -> logging.Logger:
     logger.handlers.clear()
 
     log_format = logging.Formatter("%(asctime)s [%(levelname)s] %(message)s")
-    fh = logging.FileHandler(unique_log_path(log_dir, date_str), encoding="utf-8")
+    fh = logging.FileHandler(unique_log_path(log_dir, date_str, version), encoding="utf-8")
     fh.setFormatter(log_format)
     logger.addHandler(fh)
     ch = logging.StreamHandler(sys.stdout)
@@ -66,9 +66,9 @@ def setup_logging(date_str: str, cfg: Config) -> logging.Logger:
     return logger
 
 
-def checkpoint_file(date: int, cfg: Config) -> Path:
+def checkpoint_file(date: int, cfg: Config, version: str) -> Path:
     ckpt_dir = Path(cfg.checkpoint_path.format(water_year=get_water_year(date)))
-    return ckpt_dir / f"checkpoint_{date}.json"
+    return ckpt_dir / f"checkpoint_{date}_{version}.json"
 
 
 def read_checkpoint(cp_path: Path):
@@ -116,13 +116,13 @@ def stderr_tail(stderr_text: str, n_lines: int) -> str:
     return "\n".join(stderr_text.strip().splitlines()[-n_lines:])
 
 
-def flag_stuck(date_str: str, reason: str, logger: logging.Logger, cfg: Config):
+def flag_stuck(date_str: str, reason: str, logger: logging.Logger, cfg: Config, version: str):
     """
     Write a STUCK marker and log CRITICAL.
     """
     logger.critical(f"PIPELINE STUCK for {date_str}: {reason}")
     log_dir = Path(cfg.model_run_log_dir.format(water_year=get_water_year(int(date_str))))
-    (log_dir / f"STUCK_{date_str}.flag").write_text(reason, encoding="utf-8")
+    (log_dir / f"STUCK_{date_str}_{version}.flag").write_text(reason, encoding="utf-8")
 
 
 def parse_args() -> argparse.Namespace:
@@ -216,7 +216,7 @@ def run_pipeline(args, cfg, date_str, version, logger) -> int:
     if not version in ["provisional","fsca_updated","final"]:
         raise ValueError(f"Invalid version: {version}. Options: 'provisional', 'fsca_updated', 'final'")
 
-    cp_path = checkpoint_file(date_int, cfg)
+    cp_path = checkpoint_file(date_int, cfg, version)
     logger.info(f"Checkpoint file expected at: {cp_path}")
 
     prev_steps, prev_updated, prev_stderr = None, None, None
@@ -261,6 +261,7 @@ def run_pipeline(args, cfg, date_str, version, logger) -> int:
                     ),
                     logger=logger,
                     cfg=cfg,
+                    version=version,
                 )
                 return 1
 
@@ -280,6 +281,7 @@ def run_pipeline(args, cfg, date_str, version, logger) -> int:
         ),
         logger=logger,
         cfg=cfg,
+        version=version,
     )
     return 1
 
@@ -297,11 +299,12 @@ def main():
         date_str = (dt.now() - timedelta(days=1)).strftime("%Y%m%d")
     date_int = int(date_str)
 
-    if not args.version:
+    version = args.version
+    if not version:
         version = "provisional"
 
     # Set up logger
-    logger = setup_logging(date_str, cfg)
+    logger = setup_logging(date_str, cfg, version)
     logger.info(f"=== Starting SWE_Fusion pipeline for {date_str} ===")
 
     exit_code = 1  # Assume failure unless run_pipeline says otherwise
@@ -314,7 +317,7 @@ def main():
         # Always summarize the log and send the notification, regardless of outcome
         try:
             logger.info("Parsing log and sending status notification...")
-            parse_log(date_int, cfg, notify=True)
+            parse_log(date_int, cfg, version, notify=True)
         except Exception:
             logger.exception("parse_log failed")
 

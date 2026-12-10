@@ -147,11 +147,11 @@ def get_sensor_date(run_date: int, cfg: Config) -> str:
 DOMAIN_SENSOR_TOTALS = {"INMT": 225, "NOCN": 213, "PNW": 115, "SNM": 111, "SOCN": 333}
 
 
-def get_domain_log_path(date: int, cfg: Config) -> Path:
-    return Path(cfg.model_run_log_dir.format(water_year=get_water_year(date))) / f"domains_{date}.csv"
+def get_domain_log_path(date: int, cfg: Config, version: str) -> Path:
+    return Path(cfg.model_run_log_dir.format(water_year=get_water_year(date))) / f"domains_{date}_{version}.csv"
 
 
-def write_domain_log(r_output: str, date: int, cfg: Config) -> None:
+def write_domain_log(r_output: str, date: int, cfg: Config, version: str) -> None:
     """
     Parses the R model output and writes domains_YYYYMMDD.csv with the number of sensors reporting > 0,
     the % of the domain's total sensors, and whether the model ran for each domain.
@@ -167,7 +167,7 @@ def write_domain_log(r_output: str, date: int, cfg: Config) -> None:
         ran = not any(marker in block for marker in skip_markers)
         rows.append([domain, sensors, pct, ran])
 
-    log_path = get_domain_log_path(date, cfg)
+    log_path = get_domain_log_path(date, cfg, version)
     os.makedirs(log_path.parent, exist_ok=True)
     with open(log_path, "w", newline="") as f:
         writer = csv.writer(f)
@@ -187,12 +187,12 @@ def find_no_fsca_domains(r_output: str) -> list[str]:
     ]
 
 
-def apply_domain_log(date: int, cfg: Config) -> None:
+def apply_domain_log(date: int, cfg: Config, version: str) -> None:
     """
     Sets cfg.domain_list to the domains that ran, according to domains_YYYYMMDD.csv. Does nothing if the file
     does not exist.
     """
-    log_path = get_domain_log_path(date, cfg)
+    log_path = get_domain_log_path(date, cfg, version)
     if not log_path.exists():
         return
     print(f"Reading domain list from {log_path}...")
@@ -202,7 +202,7 @@ def apply_domain_log(date: int, cfg: Config) -> None:
     print(f"Updated domain list to {cfg.domain_list}")
 
 
-def run_R_model(date: int, isCCR: bool, cfg: Config, first: bool = True) -> tuple[int, str]:
+def run_R_model(date: int, isCCR: bool, cfg: Config, version: str) -> tuple[int, str]:
     """
     Runs the R model given the parameters defined by date and isCCR, as well as all those set in the .env
     The path to the R code is RMODEL_SCRIPT_PATH in the .env
@@ -211,14 +211,20 @@ def run_R_model(date: int, isCCR: bool, cfg: Config, first: bool = True) -> tupl
     :param date: (YYYYMMDD) Date the model will be run on.
     :param isCCR: (bool) True if the model will be run with CoCoRaHs sensors, False otherwise.
     :param cfg: Configuration object containing environment variables and all remaining R model configs from the .env.
-    :param first: (bool) True to read the "_first" fSCA tifs (dmfsca_YYYYMMDD_first.tif, YYYYMMDD_first.tif),
-                  False to read the "_final" ones. Passed to the R code as fscaSuffix in the config JSON.
+    :param version: (str) Version of the model to run ("provisional", "fsca_updated", "final"). Provisional uses the
+                _first fSCA data while fsca_updated and final use _final. This is passed to the R code as fscaSuffix
 
     :return: Tuple of (return code, model run name) where a return code of 0 indicates success.
 
     :raises RuntimeError: If the R process exits with a non-zero return code.
     :raises NoFSCAError: If the R model reports "No fSCA" for any domain (R still exits with code 0 in this case).
     """
+    # Convert model version to fsca version
+    if version in ["fsca_updated", "final"]:
+        first = False
+    else:
+        first = True
+
     # Parse water year from date
     date_f = datetime.strptime(str(date), "%Y%m%d")
     water_year = date_f.year if date_f.month < 10 else date_f.year + 1
@@ -230,7 +236,7 @@ def run_R_model(date: int, isCCR: bool, cfg: Config, first: bool = True) -> tupl
 
     # Save JSON with all configs for this run
     os.makedirs(f"{cfg.rmodel_config_log_dir}/WY{water_year}/{date}", exist_ok=True)
-    config_path = f"{cfg.rmodel_config_log_dir}/WY{water_year}/{date}/{model_config.RUNNAME}.json"
+    config_path = f"{cfg.rmodel_config_log_dir}/WY{water_year}/{date}/{version}/{model_config.RUNNAME}.json"
     with open(config_path, "w") as f:
         json.dump(asdict(model_config), f, indent=4)
     print(". \033[32mDone.\033[0m")
@@ -259,17 +265,17 @@ def run_R_model(date: int, isCCR: bool, cfg: Config, first: bool = True) -> tupl
         )
 
     # Log first so there is a record of which domains ran, then fail hard if any domain had no fSCA
-    write_domain_log(result.stdout, date, cfg)
+    write_domain_log(result.stdout, date, cfg, version)
 
     missing = find_no_fsca_domains(result.stdout)
     if missing:
         raise NoFSCAError(date, missing)
 
-    apply_domain_log(date, cfg)
+    apply_domain_log(date, cfg, version)
 
     return result.returncode, model_config.RUNNAME
 
 if __name__ == "__main__":
     config = Config()
     # write_simulation_date(20260517, config)
-    run_R_model(20260517, False, config, first=True)
+    run_R_model(20260517, False, config, version="provisional")

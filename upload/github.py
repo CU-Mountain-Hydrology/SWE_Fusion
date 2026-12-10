@@ -62,7 +62,7 @@ def upload_tables(date: int, cfg: Config, version: str = "provisional"):
         raise ValueError(f"Unknown version: {version}")
 
     # Update domain list from the model run csv
-    apply_domain_log(date, cfg)
+    apply_domain_log(date, cfg, version)
 
     status = "final" if version == "final" else "provisional"
     water_year = get_water_year(date)
