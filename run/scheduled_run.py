@@ -36,7 +36,7 @@ def unique_log_path(log_dir: Path, date_str: str, version: str) -> Path:
     Returns log_dir/run_{date_str}.log if it doesn't exist yet, otherwise run_{date_str}_2.log, _3.log, etc.
     TODO: docs
     """
-    base = log_dir / f"run_{date_str}.log"
+    base = log_dir / f"run_{date_str}_{version}.log"
     if not base.exists():
         return base
     n = 2
