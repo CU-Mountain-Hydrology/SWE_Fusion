@@ -58,7 +58,7 @@ def sensor_survey_processing(date: int, domain: str, surveys_use: str, cfg: Conf
             watershed_shapefile=cfg.snm_watershed_shapefile, band_shapefile=cfg.snm_band_shapefile,
             case_field_wtrshd=cfg.case_field_watershed, case_field_band=cfg.case_field_band,
             projOut=arcpy.SpatialReference(cfg.proj_alb), projIn=arcpy.SpatialReference(cfg.proj_geo),
-            domain="SNM", merge="N", domain_shapefile=cfg.snm_sensors_shp.format(date=date),
+            domain="SNM", merge="N", domain_shapefile=f"{cfg.ww_results_workspace}/1_{version}/{date}_results}/{date}_sensors_SNM.shp",
             prev_report_date=str(prev_snm_rundate),
             prev_results_workspace=f"{cfg.snm_results_workspace}/1_{version}/{prev_snm_rundate}_results/")
 
