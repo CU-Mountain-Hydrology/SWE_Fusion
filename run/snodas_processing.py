@@ -56,7 +56,7 @@ def snodas_processing(date: int, domain: str, model_woCCR: str, cfg: Config, ver
             # TODO: why does this use ww_nohrsc_workspace? snm_nohrsc_workspace is never used
             SNODAS_Processing(
                 report_date=str(date), domain="SNM", RunName=model_woCCR, NOHRSC_workspace=cfg.ww_nohrsc_workspace,
-                results_workspace=f"{cfg.snm_results_workspace}/1_{version}",
+                results_workspace=f"{cfg.snm_results_workspace}/1_{version}/",
                 projin=arcpy.SpatialReference(cfg.proj_geo), projout=arcpy.SpatialReference(cfg.proj_alb), Cellsize=500,
                 snapRaster=cfg.snm_snap_raster_albn83,
                 watermask=cfg.water_mask, glacierMask=cfg.glacier_mask,
