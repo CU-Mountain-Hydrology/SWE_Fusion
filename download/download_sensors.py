@@ -26,7 +26,7 @@ def _extract_date_from_filename(filepath: Path) -> datetime | None:
     return None
 
 
-def _download_file(url: str, filepath: Path, retries = 3, delay_s = 5) -> bool:
+def _download_file(url: str, filepath: Path, retries = 5, delay_s = 5) -> bool:
     """
     Downloads a file from url and saves it to filepath.
 
@@ -51,7 +51,7 @@ def _download_file(url: str, filepath: Path, retries = 3, delay_s = 5) -> bool:
                 print(f"   Retrying in {delay_s} seconds...")
                 time.sleep(delay_s)
 
-    print("   All {retries} attempts failed, skipping.")
+    print(f"   All {retries} attempts failed, skipping.")
     return False
 
 
