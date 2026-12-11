@@ -292,16 +292,20 @@ def main():
     # Read config from .env
     cfg = Config()
 
+    # Get version
+    version = args.version
+    if not version:
+        version = "provisional"
+
     # Use the specified date, otherwise default to yesterday
     if args.date:
         date_str = args.date
     else:
-        date_str = (dt.now() - timedelta(days=1)).strftime("%Y%m%d")
+        if version == "provisional":
+            date_str = (dt.now() - timedelta(days=1)).strftime("%Y%m%d")
+        else:
+            date_str = (dt.now() - timedelta(days=7)).strftime("%Y%m%d")
     date_int = int(date_str)
-
-    version = args.version
-    if not version:
-        version = "provisional"
 
     # Set up logger
     logger = setup_logging(date_str, cfg, version)
