@@ -71,10 +71,6 @@ def snodas_processing(date: int, domain: str, model_woCCR: str, cfg: Config, ver
         raise ValueError(f"Domain {domain} is not supported.")
 
 
-if __name__ == "__main__":
-     config = Config()
-     snodas_processing(20260630, "WW", "RT_CanAdj_rcn_woCCR_nofscamskSens_noMdlFsca", config)
-
 # TODO: refactor the copied-over function below for improved error handling, performance, and integration with Config class
 def SNODAS_Processing(report_date, domain, RunName, NOHRSC_workspace, results_workspace,
                          projin, projout, Cellsize, snapRaster, watermask, glacierMask, band_zones, watershed_zones, unzip_SNODAS,
@@ -284,3 +280,8 @@ def SNODAS_Processing(report_date, domain, RunName, NOHRSC_workspace, results_wo
     snodas_band_df.to_csv(SWEbandtableCSV, index=False)
 
     arcpy.env.workspace = None
+
+
+if __name__ == "__main__":
+     config = Config()
+     snodas_processing(date=20260630, domain="WW", model_woCCR="RT_CanAdj_rcn_woCCR_nofscamskSens", cfg=config, version="provisional")

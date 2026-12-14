@@ -13,6 +13,8 @@ import re
 import pandas as pd
 
 from run.utils import get_water_year
+from run.snodas_processing import snodas_processing
+from run.run_R_model import apply_domain_log
 from config import Config
 
 pd.options.mode.chained_assignment = None
@@ -2371,6 +2373,13 @@ def create_provisional_tables(date: int, cfg: Config, version: str = "provisiona
     ww_results_workspace = f"{cfg.ww_results_workspace}/1_{version}/{date_s}_results/"
     snm_results_workspace = f"{cfg.snm_results_workspace}/1_{version}/{date_s}_results/"
 
+    # Get updated domain list
+    apply_domain_log(date=date, cfg=cfg, version=version)
+
+    # Run SNODAS processing if it has not been done so already
+    if "SNM" in cfg.domain_lis and not os.path.exists(f"{snm_results_workspace}/SNODAS/{date}_band_SNODAS_swe_table.csv"):
+        snodas_processing(date=date, domain="SNM", model_woCCR=model_run, cfg=cfg, version=version)
+
     if version in ["provisional","fsca_updated"]:
         WW_tables_for_report_provisional(rundate=date_s, modelRunName=model_run, averageRunName=model_run,
                                          results_workspace=ww_results_workspace,
@@ -2378,7 +2387,8 @@ def create_provisional_tables(date: int, cfg: Config, version: str = "provisiona
                                          aso_bc_basins=WW_ASO_biasCorr_basins, aso_symbol=aso_symbol,
                                          surveys_use=False, survey_date=survey_date, DSO=True, fsca_version=fsca_version)
 
-        SNM_tables_for_report_provisional(rundate=date_s, modelRunName=model_run, averageRunName=model_run,
+        if "SNM" in cfg.domain_list:
+            SNM_tables_for_report_provisional(rundate=date_s, modelRunName=model_run, averageRunName=model_run,
                                           results_workspace=snm_results_workspace,
                                           reports_workspace=snm_reports_workspace + f"00_provisional_tables/{date_s}/",
                                           aso_bc_basins=SNM_ASO_biasCorr_basins,
@@ -2390,7 +2400,8 @@ def create_provisional_tables(date: int, cfg: Config, version: str = "provisiona
                                    domain_list=table_domain_list, swe_in_cap=400, per_avg_cap=300, DOS_threshold=7,
                                    DSO=True, version=version)
 
-        SNM_table_edits_provisional(rundate=date_s, out_folder=f"{snm_reports_workspace}/00_provisional_tables/",
+        if "SNM" in cfg.domain_list:
+            SNM_table_edits_provisional(rundate=date_s, out_folder=f"{snm_reports_workspace}/00_provisional_tables/",
                                     csv_path=f"{snm_reports_workspace}/00_provisional_tables/{date_s}/{model_run}/Tables/",
                                     swe_in_cap=400, per_avg_cap=300, DOS_threshold=7, DSO=True, version=version)
     else:
