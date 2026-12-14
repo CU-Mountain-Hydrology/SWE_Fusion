@@ -2377,7 +2377,7 @@ def create_provisional_tables(date: int, cfg: Config, version: str = "provisiona
     apply_domain_log(date=date, cfg=cfg, version=version)
 
     # Run SNODAS processing if it has not been done so already
-    if "SNM" in cfg.domain_lis and not os.path.exists(f"{snm_results_workspace}/SNODAS/{date}_band_SNODAS_swe_table.csv"):
+    if "SNM" in cfg.domain_list and not os.path.exists(f"{snm_results_workspace}/SNODAS/{date}_band_SNODAS_swe_table.csv"):
         snodas_processing(date=date, domain="SNM", model_woCCR=model_run, cfg=cfg, version=version)
 
     if version in ["provisional","fsca_updated"]:
