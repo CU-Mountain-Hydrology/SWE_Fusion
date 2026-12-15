@@ -304,7 +304,7 @@ def main():
         if version == "provisional":
             date_str = (dt.now() - timedelta(days=1)).strftime("%Y%m%d")
         else:
-            date_str = (dt.now() - timedelta(days=7)).strftime("%Y%m%d")
+            date_str = (dt.now() - timedelta(days=8)).strftime("%Y%m%d")
     date_int = int(date_str)
 
     # Set up logger
